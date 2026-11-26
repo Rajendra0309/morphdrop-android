@@ -1,5 +1,6 @@
 package com.morphdrop.app.domain.repository
 
+import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ReadingMode
 import com.morphdrop.app.domain.model.ThemeMode
 import com.morphdrop.app.domain.model.LastOpenedPdf
@@ -8,6 +9,8 @@ import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {
     val themeMode: Flow<ThemeMode>
+    /** Visual style (design language), separate from ThemeMode (brightness). */
+    val appThemeStyle: Flow<AppThemeStyle>
     val outputFolderName: Flow<String>
     val hasSeenWelcome: Flow<Boolean>
     val lastUpdateCheck: Flow<Long>
@@ -30,6 +33,7 @@ interface SettingsRepository {
     fun toolPreset(toolId: String): Flow<ToolPreset?>
 
     suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setAppThemeStyle(style: AppThemeStyle)
     suspend fun setOutputFolderName(name: String)
     suspend fun setHasSeenWelcome(hasSeen: Boolean)
     suspend fun setLastUpdateCheck(timestamp: Long)

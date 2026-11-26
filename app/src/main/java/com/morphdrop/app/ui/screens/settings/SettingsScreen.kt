@@ -41,6 +41,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
 import com.morphdrop.app.R
+import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ThemeMode
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
 import com.morphdrop.app.ui.theme.MorphDropTheme
@@ -61,6 +62,7 @@ fun SettingsScreen(
     SettingsScreenContent(
         state = uiState,
         onSetThemeMode = viewModel::setThemeMode,
+        onSetAppThemeStyle = viewModel::setAppThemeStyle,
         onSetDynamicColorEnabled = viewModel::setDynamicColorEnabled,
         onClearCache = {
             viewModel.clearCache(context)
@@ -100,6 +102,7 @@ fun SettingsScreen(
 fun SettingsScreenContent(
     state: SettingsUiState,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetAppThemeStyle: (AppThemeStyle) -> Unit,
     onSetDynamicColorEnabled: (Boolean) -> Unit,
     onClearCache: () -> Unit,
     onOutputFolderChange: (String) -> Unit,
@@ -690,12 +693,34 @@ fun SettingsScreenContent(
                         selectedTheme = state.themeMode,
                         onSelectTheme = onSetThemeMode
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = "Design style",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = when (state.appThemeStyle) {
+                            AppThemeStyle.NEO_BRUTALIST -> "Bold colors, thick borders, hard shadows"
+                            AppThemeStyle.SYSTEM -> "Follows your phone — wallpaper colors on supported devices"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SegmentedAppThemeSelector(
+                        selectedStyle = state.appThemeStyle,
+                        onSelectStyle = onSetAppThemeStyle
+                    )
                 }
 
-                // Wallpaper colors (dynamic color) — shown only on supported
-                // Android versions; the version check stays internal, no
-                // version text is shown to the user.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Wallpaper colors (dynamic color) — only under the System
+                // design style, and only on supported Android versions; the
+                // version check stays internal, no version text is shown to
+                // the user. Under Neo-Brutalist the palette is fixed by design.
+                if (state.appThemeStyle == AppThemeStyle.SYSTEM && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
@@ -1029,6 +1054,46 @@ private fun SegmentedThemeSelector(
 }
 
 @Composable
+private fun SegmentedAppThemeSelector(
+    selectedStyle: AppThemeStyle,
+    onSelectStyle: (AppThemeStyle) -> Unit
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Surface(
+        shape = CircleShape,
+        color = if (isDark) MaterialTheme.colorScheme.surfaceContainerLowest
+               else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(46.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ThemeSegmentItem(
+                title = "Neo-Brutalist",
+                icon = Icons.Default.Palette,
+                isSelected = selectedStyle == AppThemeStyle.NEO_BRUTALIST,
+                onClick = { onSelectStyle(AppThemeStyle.NEO_BRUTALIST) },
+                modifier = Modifier.weight(1f)
+            )
+            ThemeSegmentItem(
+                title = "System",
+                icon = Icons.Default.PhoneAndroid,
+                isSelected = selectedStyle == AppThemeStyle.SYSTEM,
+                onClick = { onSelectStyle(AppThemeStyle.SYSTEM) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun ThemeSegmentItem(
     title: String,
     icon: ImageVector,
@@ -1141,6 +1206,7 @@ fun SettingsScreenLightPreview() {
                 appVersion = "v1.4.0"
             ),
             onSetThemeMode = {},
+            onSetAppThemeStyle = {},
             onSetDynamicColorEnabled = {},
             onClearCache = {},
             onOutputFolderChange = {},
@@ -1163,6 +1229,7 @@ fun SettingsScreenDarkPreview() {
                 appVersion = "v1.4.0"
             ),
             onSetThemeMode = {},
+            onSetAppThemeStyle = {},
             onSetDynamicColorEnabled = {},
             onClearCache = {},
             onOutputFolderChange = {},

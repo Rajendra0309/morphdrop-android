@@ -1,5 +1,6 @@
 package com.morphdrop.app
 
+import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ConversionType
 import com.morphdrop.app.domain.model.ReadingMode
 import com.morphdrop.app.domain.model.ThemeMode
@@ -16,9 +17,11 @@ class SettingsViewModelTest {
 
     private class FakeSettingsRepository : SettingsRepository {
         val themeFlow = MutableStateFlow(ThemeMode.SYSTEM)
+        val appThemeStyleFlow = MutableStateFlow(AppThemeStyle.NEO_BRUTALIST)
         val folderFlow = MutableStateFlow("Downloads/MorphDrop")
 
         override val themeMode: Flow<ThemeMode> = themeFlow
+        override val appThemeStyle: Flow<AppThemeStyle> = appThemeStyleFlow
         override val outputFolderName: Flow<String> = folderFlow
         override val hasSeenWelcome: Flow<Boolean> = MutableStateFlow(true)
         override val lastUpdateCheck: Flow<Long> = MutableStateFlow(0L)
@@ -40,6 +43,10 @@ class SettingsViewModelTest {
 
         override suspend fun setThemeMode(mode: ThemeMode) {
             themeFlow.value = mode
+        }
+
+        override suspend fun setAppThemeStyle(style: AppThemeStyle) {
+            appThemeStyleFlow.value = style
         }
 
         override suspend fun setOutputFolderName(name: String) {

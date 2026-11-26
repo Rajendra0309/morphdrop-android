@@ -47,6 +47,15 @@ class MainViewModel @Inject constructor(
             initialValue = false
         )
 
+    /** Visual style (Neo-Brutalist by default). Read before the first frame. */
+    val appThemeStyle: StateFlow<com.morphdrop.app.domain.model.AppThemeStyle> =
+        settingsRepository.appThemeStyle
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = com.morphdrop.app.domain.model.AppThemeStyle.NEO_BRUTALIST
+            )
+
     /** Last PDF opened in the viewer + page, for the Home continue-reading card. */
     val lastOpenedPdf: StateFlow<com.morphdrop.app.domain.model.LastOpenedPdf?> =
         settingsRepository.lastOpenedPdf

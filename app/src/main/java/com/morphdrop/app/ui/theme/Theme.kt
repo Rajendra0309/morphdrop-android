@@ -3,6 +3,7 @@ package com.morphdrop.app.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.morphdrop.app.domain.model.AppThemeStyle
 
 private val EmberLightColorScheme = lightColorScheme(
     primary = EmberPrimaryLight,
@@ -93,17 +95,25 @@ fun MorphDropTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is OFF by default: MorphDrop keeps its Ember identity on
     // every device. Users can opt in via the "Match wallpaper" setting, which
-    // passes dynamicColor = true.
+    // passes dynamicColor = true. It only applies under the SYSTEM app theme
+    // style — the Neo-Brutalist style is a fixed palette by design.
     dynamicColor: Boolean = false,
+    appThemeStyle: AppThemeStyle = AppThemeStyle.NEO_BRUTALIST,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> EmberDarkColorScheme
-        else -> EmberLightColorScheme
+    val resolved = resolveThemeScheme(
+        style = appThemeStyle,
+        darkTheme = darkTheme,
+        dynamicColorEnabled = dynamicColor,
+        supportsDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    )
+    val colorScheme: ColorScheme = when (resolved) {
+        ResolvedThemeScheme.NEO_BRUTALIST_LIGHT -> NeoBrutalistLightColorScheme
+        ResolvedThemeScheme.NEO_BRUTALIST_DARK -> NeoBrutalistDarkColorScheme
+        ResolvedThemeScheme.DYNAMIC_LIGHT -> dynamicLightColorScheme(LocalContext.current)
+        ResolvedThemeScheme.DYNAMIC_DARK -> dynamicDarkColorScheme(LocalContext.current)
+        ResolvedThemeScheme.EMBER_LIGHT -> EmberLightColorScheme
+        ResolvedThemeScheme.EMBER_DARK -> EmberDarkColorScheme
     }
 
     val view = LocalView.current

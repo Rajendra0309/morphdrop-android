@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.morphdrop.app.domain.model.ReadingMode
+import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ThemeMode
 import com.morphdrop.app.domain.model.LastOpenedPdf
 import com.morphdrop.app.domain.model.ToolPreset
@@ -30,6 +31,7 @@ class DataStoreSettingsRepository @Inject constructor(
 
     private object PreferencesKeys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_THEME_STYLE = stringPreferencesKey("app_theme_style")
         val OUTPUT_FOLDER_NAME = stringPreferencesKey("output_folder_name")
         val HAS_SEEN_WELCOME = booleanPreferencesKey("has_seen_welcome")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
@@ -59,6 +61,20 @@ class DataStoreSettingsRepository @Inject constructor(
             ThemeMode.valueOf(modeString)
         } catch (_: Exception) {
             ThemeMode.SYSTEM
+        }
+    }
+
+    /**
+     * Visual style. Defaults to NEO_BRUTALIST — the v2.0.0 look is the
+     * default for everyone, on every Android version.
+     */
+    override val appThemeStyle: Flow<AppThemeStyle> = context.dataStore.data.map { preferences ->
+        val styleString = preferences[PreferencesKeys.APP_THEME_STYLE]
+            ?: AppThemeStyle.NEO_BRUTALIST.name
+        try {
+            AppThemeStyle.valueOf(styleString)
+        } catch (_: Exception) {
+            AppThemeStyle.NEO_BRUTALIST
         }
     }
 
@@ -118,6 +134,12 @@ class DataStoreSettingsRepository @Inject constructor(
     override suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.THEME_MODE] = mode.name
+        }
+    }
+
+    override suspend fun setAppThemeStyle(style: AppThemeStyle) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.APP_THEME_STYLE] = style.name
         }
     }
 

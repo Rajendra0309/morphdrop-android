@@ -461,6 +461,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
+            val appThemeStyle by viewModel.appThemeStyle.collectAsState()
             val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
 
 
@@ -574,7 +575,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 
-                MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled) {
+                MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled, appThemeStyle = appThemeStyle) {
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val currentRoute = navBackStackEntry?.destination?.route ?: initialRoute
@@ -723,7 +724,7 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 // Fallback while loading
-                MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled) {
+                MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled, appThemeStyle = appThemeStyle) {
                     androidx.compose.material3.Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = androidx.compose.material3.MaterialTheme.colorScheme.background
