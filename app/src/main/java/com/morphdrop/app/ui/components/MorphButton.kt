@@ -53,9 +53,10 @@ fun MorphButton(
     contentDescription: String? = null,
 ) {
     val haptic = rememberHapticHelper()
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     val minHeight = if (variant == MorphButtonVariant.Primary) 56.dp else 48.dp
     val scheme = MaterialTheme.colorScheme
+    val shadowColor = MaterialTheme.brutalistShadowColor
 
     val containerColor: Color
     val contentColor: Color
@@ -68,15 +69,23 @@ fun MorphButton(
             border = null
         }
         MorphButtonVariant.Secondary -> {
-            containerColor = Color.Transparent
-            contentColor = if (enabled) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.38f)
-            border = BorderStroke(1.dp, if (enabled) scheme.outline else scheme.outlineVariant)
+            containerColor = scheme.surface
+            contentColor = if (enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.38f)
+            border = BorderStroke(2.5.dp, if (enabled) scheme.outline else scheme.outlineVariant)
         }
         MorphButtonVariant.Ghost -> {
             containerColor = Color.Transparent
             contentColor = if (enabled) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.38f)
             border = null
         }
+    }
+
+    // Hard offset shadow on the filled and outlined variants; the ghost
+    // variant and the disabled state stay flat.
+    val shadowModifier = if (enabled && variant != MorphButtonVariant.Ghost) {
+        Modifier.hardShadow(shape, color = shadowColor)
+    } else {
+        Modifier
     }
 
     Surface(
@@ -86,6 +95,7 @@ fun MorphButton(
         },
         enabled = enabled,
         modifier = modifier
+            .then(shadowModifier)
             .defaultMinSize(minHeight = minHeight)
             .semantics { role = Role.Button }
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),

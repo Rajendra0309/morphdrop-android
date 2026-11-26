@@ -1,6 +1,7 @@
 package com.morphdrop.app.ui.components
 
 import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +25,9 @@ import com.morphdrop.app.ui.theme.formatChipColors
  * Single format chip implementation (replaces FormatBadge).
  *
  * Rules: container color at full opacity, text in the matching on-container
- * color, uppercase monospace, never raw neon color as body text.
+ * color, uppercase monospace, never raw neon color as body text. The chip
+ * carries a 1.5dp outline border — the neo-brutalist pill — but no hard
+ * shadow: at 10sp the offset shadow would muddy the label.
  */
 @Composable
 fun FormatChip(
@@ -37,7 +40,8 @@ fun FormatChip(
         modifier = modifier,
         shape = RoundedCornerShape(6.dp),
         color = containerColor,
-        contentColor = contentColor
+        contentColor = contentColor,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
     ) {
         Text(
             text = format.uppercase(),

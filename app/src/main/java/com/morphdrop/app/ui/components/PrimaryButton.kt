@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
@@ -16,8 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.tooling.preview.Preview
 import com.morphdrop.app.ui.theme.MorphDropTheme
-import com.morphdrop.app.ui.theme.NeonEmerald
 import com.morphdrop.app.ui.utils.rememberHapticHelper
 
 @Composable
@@ -42,21 +39,25 @@ fun PrimaryButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val haptic = rememberHapticHelper()
-    val shape = CircleShape
+    val shape = RoundedCornerShape(12.dp)
+    val scheme = MaterialTheme.colorScheme
 
+    // Hard offset shadow when enabled, flat when disabled. No border: the
+    // fill is the scheme primary (ink in light, paper in dark), so an
+    // outline-colored border would be invisible against it.
     val buttonModifier = modifier
-        .shadow(
-            elevation = if (enabled) 6.dp else 0.dp,
-            shape = shape
+        .then(
+            if (enabled) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+            else Modifier
         )
         .clip(shape)
         .background(
-            color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+            color = if (enabled) scheme.primary else scheme.surfaceVariant
         )
         .clickable(
             enabled = enabled,
             interactionSource = interactionSource,
-            indication = ripple(color = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant),
+            indication = ripple(color = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant),
             onClick = {
                 haptic.click()
                 onClick()
@@ -70,7 +71,7 @@ fun PrimaryButton(
     ) {
         Text(
             text = text,
-            color = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold
         )
