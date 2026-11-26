@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -59,9 +60,13 @@ fun MorphDropTopAppBar(
     // Nav Icon area: 48dp (if present)
     // Actions area: variable (48dp per action)
 
-    LargeTopAppBar(
-        modifier = modifier,
-        title = {
+    // The bar itself stays flat (no elevation, no shadow). The brutalist
+    // edge is a hard 2dp ink rule under the bar — a clean line between the
+    // header and the content, instead of a blurred shadow.
+    Column(modifier = modifier) {
+        LargeTopAppBar(
+            modifier = Modifier,
+            title = {
             // Expanded state: standard slot behavior
             // Collapsed state: absolute centering using negative translation
             Box(
@@ -158,5 +163,10 @@ fun MorphDropTopAppBar(
             scrolledContainerColor = MaterialTheme.colorScheme.background,
             titleContentColor = MaterialTheme.colorScheme.onBackground
         )
-    )
+        )
+        HorizontalDivider(
+            thickness = 2.dp,
+            color = MaterialTheme.colorScheme.outline
+        )
+    }
 }

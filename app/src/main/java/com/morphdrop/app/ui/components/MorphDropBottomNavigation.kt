@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,13 +81,18 @@ fun MorphDropBottomNavigation(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Main Navigation Pill
+        // Main Navigation Pill — paper fill, ink border, hard offset shadow.
+        // The blurred shadowElevation is gone.
         Surface(
             shape = RoundedCornerShape(100.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f),
+            color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
-            shadowElevation = 4.dp,
-            modifier = Modifier.height(64.dp).wrapContentWidth()
+            shadowElevation = 0.dp,
+            border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier
+                .height(64.dp)
+                .wrapContentWidth()
+                .hardShadow(RoundedCornerShape(100.dp), color = MaterialTheme.brutalistShadowColor)
         ) {
             Row(
                 modifier = Modifier
@@ -115,6 +122,12 @@ fun MorphDropBottomNavigation(
                             .defaultMinSize(minWidth = 48.dp)
                             .clip(CircleShape)
                             .background(containerColor)
+                            .then(
+                                if (isSelected) Modifier.border(
+                                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                                    CircleShape
+                                ) else Modifier
+                            )
                             .selectable(
                                 selected = isSelected,
                                 onClick = { onNavigate(item.route) },
@@ -166,10 +179,13 @@ fun MorphDropBottomNavigation(
                 Surface(
                     onClick = onSearchClick,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f),
+                    color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier.size(64.dp)
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .size(64.dp)
+                        .hardShadow(CircleShape, color = MaterialTheme.brutalistShadowColor)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -221,8 +237,9 @@ fun MorphDropNavigationRail(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .border(BorderStroke(2.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -248,6 +265,7 @@ fun MorphDropNavigationRail(
                         onClick = onSearchClick,
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.size(56.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
