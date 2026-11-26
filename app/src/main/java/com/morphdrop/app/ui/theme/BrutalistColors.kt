@@ -4,6 +4,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import com.morphdrop.app.domain.model.AppThemeStyle
+import com.morphdrop.app.domain.model.ConversionType
 
 // ---------------------------------------------------------------------------
 // Neo-brutalist palette — the v2.0.0 look. Light values are the website's
@@ -112,6 +113,20 @@ val NeoBrutalistDarkColorScheme = darkColorScheme(
     inversePrimary = BrutalistLemonDark,
     scrim = Color(0xFF000000)
 )
+
+/**
+ * Category → card fill. Same hue family in both themes: the light pastel
+ * in the light theme, its darker inverted version in the dark theme.
+ * Unknown categories fall back to the surface color.
+ */
+fun brutalistCategoryFill(category: String, darkTheme: Boolean): Color = when (category) {
+    ConversionType.CATEGORY_CONVERSIONS -> if (darkTheme) BrutalistCreamDark else BrutalistCreamLight
+    ConversionType.CATEGORY_PDF_TOOLS -> if (darkTheme) BrutalistPeachDark else BrutalistPeachLight
+    ConversionType.CATEGORY_IMAGE_TOOLS -> if (darkTheme) BrutalistMintDark else BrutalistMintLight
+    ConversionType.CATEGORY_AUDIO -> if (darkTheme) BrutalistLemonDark else BrutalistLemonLight
+    ConversionType.CATEGORY_ARCHIVES -> if (darkTheme) BrutalistPeriDark else BrutalistPeriLight
+    else -> if (darkTheme) BrutalistSurfaceDark else BrutalistSurfaceLight
+}
 
 // ---------------------------------------------------------------------------
 // Which palette the theme actually renders. Pure decision, no Android APIs,

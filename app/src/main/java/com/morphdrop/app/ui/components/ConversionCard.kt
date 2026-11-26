@@ -1,5 +1,6 @@
 package com.morphdrop.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,7 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,12 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.morphdrop.app.domain.model.ConversionType
+import com.morphdrop.app.ui.theme.brutalistCategoryFill
 import com.morphdrop.app.ui.theme.chipColors
 
 /** Tools whose output format is chosen per conversion, so no single "to X" label is honest. */
@@ -57,6 +61,12 @@ fun ConversionCard(
 ) {
     val (badgeContainer, badgeContent) = conversionType.inputType.chipColors()
     val interactionSource = remember { MutableInteractionSource() }
+    val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    val shape = RoundedCornerShape(12.dp)
+    // Pastel fill per category (cream / peach / mint / lemon / peri), ink
+    // border, hard offset shadow — the card is the brutalist unit.
+    val fill = brutalistCategoryFill(conversionType.category, isDark)
     // Long-press quick conversion only exists for tools that go through the
     // conversion config screen; dedicated-screen tools (mirroring the
     // special cases in NavGraph) open the same screen on long-press, so
@@ -67,8 +77,9 @@ fun ConversionCard(
         ""
     }
 
-    ElevatedCard(
+    Card(
         modifier = modifier
+            .hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -89,7 +100,13 @@ fun ConversionCard(
                             "to ${conversionType.outputType.displayName}" + quickConvertSuffix
                     }
             },
-        shape = RoundedCornerShape(16.dp)
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = fill,
+            contentColor = scheme.onSurface
+        ),
+        border = BorderStroke(2.5.dp, scheme.outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -105,9 +122,10 @@ fun ConversionCard(
             ) {
                 Surface(
                     modifier = Modifier.size(if (isCompact) 40.dp else 48.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = badgeContainer,
-                    contentColor = badgeContent
+                    contentColor = badgeContent,
+                    border = BorderStroke(2.dp, scheme.outline)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
