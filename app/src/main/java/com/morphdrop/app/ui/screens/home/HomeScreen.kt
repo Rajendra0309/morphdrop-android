@@ -38,7 +38,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -118,6 +119,7 @@ import com.morphdrop.app.ui.components.MorphDropSearchBar
 import com.morphdrop.app.ui.components.MorphScaffold
 import com.morphdrop.app.ui.components.SectionHeader
 import com.morphdrop.app.ui.components.TransformIndicator
+import com.morphdrop.app.ui.components.brutalistShadowColor
 import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.navigation.Screen
 import com.morphdrop.app.ui.theme.BrutalistCreamDark
@@ -250,6 +252,50 @@ fun HomeScreen(
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Stagger for the Home grid entrance: cards rise 12dp + fade, 30ms
+ * apart. Capped at 600ms so a long list never makes the last visible
+ * card wait over half a second. Pure, so it is unit-tested directly
+ * (see HomeEntranceTest).
+ */
+fun homeEntranceDelayMs(index: Int): Int = (index * 30).coerceAtMost(600)
+
+/**
+ * One Home grid item's entrance: fades + rises 12dp, delayed by its
+ * index so the grid staggers in. Items that compose after the entrance
+ * has played (scrolled into view later) start visible — no animation.
+ * Also carries animateItem, so inserts/removes/reorders glide.
+ */
+@Composable
+private fun LazyGridItemScope.HomeEntranceItem(
+    index: Int,
+    entranceReady: Boolean,
+    content: @Composable () -> Unit
+) {
+    val density = LocalDensity.current
+    val risePx = with(density) { 12.dp.roundToPx() }
+    AnimatedVisibility(
+        visible = entranceReady,
+        modifier = Modifier.animateItem(),
+        enter = fadeIn(
+            animationSpec = tween(
+                durationMillis = 300,
+                delayMillis = homeEntranceDelayMs(index),
+                easing = FastOutSlowInEasing
+            )
+        ) + slideInVertically(
+            animationSpec = tween(
+                durationMillis = 300,
+                delayMillis = homeEntranceDelayMs(index),
+                easing = FastOutSlowInEasing
+            )
+        ) { risePx },
+        exit = fadeOut()
+    ) {
+        content()
+    }
+}
+
 @Composable
 fun HomeScreenContent(
     searchQuery: String,
@@ -276,6 +322,12 @@ fun HomeScreenContent(
     val gridState = rememberSaveable(saver = LazyGridState.Saver) {
         LazyGridState()
     }
+    // Staggered entrance, first load only: the flag is saveable, so
+    // coming back from a tool does not replay it — it plays once per
+    // cold start, and items composed later (scrolled into view) start
+    // visible.
+    var entranceReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entranceReady = true }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -568,17 +620,19 @@ fun HomeScreenContent(
                             )
                         }
                     } else {
-                        items(visibleTypes, key = { it.id }) { item ->
-                            ConversionCard(
-                                conversionType = item,
-                                onClick = { onNavigateToConfig(item.id) },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onQuickConvert(item.id)
-                                },
-                                onFavoriteToggle = { onToggleFavorite(item.id) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        itemsIndexed(visibleTypes, key = { _, item -> item.id }) { index, item ->
+                            HomeEntranceItem(index, entranceReady) {
+                                ConversionCard(
+                                    conversionType = item,
+                                    onClick = { onNavigateToConfig(item.id) },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onQuickConvert(item.id)
+                                    },
+                                    onFavoriteToggle = { onToggleFavorite(item.id) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                 } else if (selectedFilter == HomeFilter.FAVORITES) {
@@ -593,17 +647,19 @@ fun HomeScreenContent(
                             )
                         }
                     } else {
-                        items(favoriteTypes, key = { it.id }) { item ->
-                            ConversionCard(
-                                conversionType = item,
-                                onClick = { onNavigateToConfig(item.id) },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onQuickConvert(item.id)
-                                },
-                                onFavoriteToggle = { onToggleFavorite(item.id) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        itemsIndexed(favoriteTypes, key = { _, item -> item.id }) { index, item ->
+                            HomeEntranceItem(index, entranceReady) {
+                                ConversionCard(
+                                    conversionType = item,
+                                    onClick = { onNavigateToConfig(item.id) },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onQuickConvert(item.id)
+                                    },
+                                    onFavoriteToggle = { onToggleFavorite(item.id) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                 } else if (selectedFilter != HomeFilter.ALL) {
@@ -623,17 +679,19 @@ fun HomeScreenContent(
                             modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
                         )
                     }
-                    items(visibleTypes, key = { it.id }) { item ->
-                        ConversionCard(
-                            conversionType = item,
-                            onClick = { onNavigateToConfig(item.id) },
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onQuickConvert(item.id)
-                            },
-                            onFavoriteToggle = { onToggleFavorite(item.id) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    itemsIndexed(visibleTypes, key = { _, item -> item.id }) { index, item ->
+                        HomeEntranceItem(index, entranceReady) {
+                            ConversionCard(
+                                conversionType = item,
+                                onClick = { onNavigateToConfig(item.id) },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onQuickConvert(item.id)
+                                },
+                                onFavoriteToggle = { onToggleFavorite(item.id) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 } else {
                     // All: continue reading, drop zone, favorites rail, then
@@ -652,7 +710,9 @@ fun HomeScreenContent(
                     }
 
                     item(key = "drop-zone", span = { GridItemSpan(maxLineSpan) }) {
-                        DropZoneCard(onPickFile = { dropZonePicker.launch(arrayOf("*/*")) })
+                        HomeEntranceItem(0, entranceReady) {
+                            DropZoneCard(onPickFile = { dropZonePicker.launch(arrayOf("*/*")) })
+                        }
                     }
 
                     if (favoriteTypes.isNotEmpty()) {
@@ -677,7 +737,7 @@ fun HomeScreenContent(
                                             onQuickConvert(item.id)
                                         },
                                         onFavoriteToggle = { onToggleFavorite(item.id) },
-                                        modifier = Modifier.width(170.dp),
+                                        modifier = Modifier.width(170.dp).animateItem(),
                                         isCompact = true
                                     )
                                 }
@@ -712,17 +772,19 @@ fun HomeScreenContent(
                                     modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                                 )
                             }
-                            items(itemsInCategory, key = { it.id }) { item ->
-                                ConversionCard(
-                                    conversionType = item,
-                                    onClick = { onNavigateToConfig(item.id) },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onQuickConvert(item.id)
-                                    },
-                                    onFavoriteToggle = { onToggleFavorite(item.id) },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                            itemsIndexed(itemsInCategory, key = { _, item -> item.id }) { index, item ->
+                                HomeEntranceItem(index, entranceReady) {
+                                    ConversionCard(
+                                        conversionType = item,
+                                        onClick = { onNavigateToConfig(item.id) },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onQuickConvert(item.id)
+                                        },
+                                        onFavoriteToggle = { onToggleFavorite(item.id) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
                     }
@@ -965,11 +1027,19 @@ private fun DropZoneCard(onPickFile: () -> Unit) {
 @Composable
 private fun FavoritesSeeAllCard(count: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
-        modifier = Modifier.width(110.dp)
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = scheme.surface,
+            contentColor = scheme.onSurface
+        ),
+        border = BorderStroke(2.5.dp, scheme.outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .width(110.dp)
+            .hardShadow(shape, offset = 4.dp, color = MaterialTheme.brutalistShadowColor)
     ) {
         Box(
             modifier = Modifier
@@ -981,7 +1051,7 @@ private fun FavoritesSeeAllCard(count: Int, onClick: () -> Unit) {
                 text = "See all $count",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = scheme.primary
+                color = scheme.onSurface
             )
         }
     }
