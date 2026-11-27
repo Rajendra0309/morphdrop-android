@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /**
  * Home filter chip in the neo-brutalist skin: pill shape, 2.5dp ink
@@ -17,6 +18,10 @@ import androidx.compose.ui.unit.dp
  * paper label, bold throughout. The Audio/Archives chips keep a lemon
  * tint while unselected — they are the newest categories. Selection
  * behaviour and semantics are the M3 FilterChip's, unchanged.
+ *
+ * Neo-Brutalist only: under the System style this is a plain M3
+ * FilterChip (default colors, border and label weight) — the
+ * unselectedContainerColor tint is ignored there too.
  */
 @Composable
 fun BrutalistFilterChip(
@@ -30,38 +35,54 @@ fun BrutalistFilterChip(
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(50)
+    val brutalist = isNeoBrutalist
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = {
             Text(
                 text = label,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (brutalist) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1
             )
         },
         leadingIcon = leadingIcon,
-        modifier = modifier.hardShadow(
-            shape = shape,
-            offset = 2.5.dp,
-            color = MaterialTheme.brutalistShadowColor
-        ),
+        modifier = if (brutalist) {
+            modifier.hardShadow(
+                shape = shape,
+                offset = 2.5.dp,
+                color = MaterialTheme.brutalistShadowColor
+            )
+        } else {
+            modifier
+        },
         shape = shape,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = unselectedContainerColor,
-            labelColor = scheme.onSurface,
-            iconColor = scheme.onSurface,
-            selectedContainerColor = scheme.primary,
-            selectedLabelColor = scheme.onPrimary,
-            selectedLeadingIconColor = scheme.onPrimary
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = scheme.outline,
-            selectedBorderColor = scheme.outline,
-            borderWidth = 2.5.dp,
-            selectedBorderWidth = 2.5.dp
-        )
+        colors = if (brutalist) {
+            FilterChipDefaults.filterChipColors(
+                containerColor = unselectedContainerColor,
+                labelColor = scheme.onSurface,
+                iconColor = scheme.onSurface,
+                selectedContainerColor = scheme.primary,
+                selectedLabelColor = scheme.onPrimary,
+                selectedLeadingIconColor = scheme.onPrimary
+            )
+        } else {
+            FilterChipDefaults.filterChipColors()
+        },
+        border = if (brutalist) {
+            FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected,
+                borderColor = scheme.outline,
+                selectedBorderColor = scheme.outline,
+                borderWidth = 2.5.dp,
+                selectedBorderWidth = 2.5.dp
+            )
+        } else {
+            FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected
+            )
+        }
     )
 }

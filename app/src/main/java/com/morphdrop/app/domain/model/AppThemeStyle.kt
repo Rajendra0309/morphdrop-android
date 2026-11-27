@@ -16,3 +16,12 @@ enum class AppThemeStyle {
     NEO_BRUTALIST,
     SYSTEM
 }
+
+/**
+ * The neo-brutalist design language (ink borders, hard shadows, pastel
+ * fills) applies only to this style — under SYSTEM the app keeps the
+ * original Ember/Material look. Pure, so it is unit-tested directly
+ * (see ThemeStyleResolverTest); the composable [isNeoBrutalist] reads the
+ * same rule from the [LocalAppThemeStyle] CompositionLocal.
+ */
+fun AppThemeStyle.isBrutalistStyle(): Boolean = this == AppThemeStyle.NEO_BRUTALIST

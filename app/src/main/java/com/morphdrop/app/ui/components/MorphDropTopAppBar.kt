@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.lerp
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,9 +61,10 @@ fun MorphDropTopAppBar(
     // Nav Icon area: 48dp (if present)
     // Actions area: variable (48dp per action)
 
-    // The bar itself stays flat (no elevation, no shadow). The brutalist
-    // edge is a hard 2dp ink rule under the bar — a clean line between the
-    // header and the content, instead of a blurred shadow.
+    // The bar itself stays flat (no elevation, no shadow). Under
+    // Neo-Brutalist the edge is a hard 2dp ink rule under the bar — a
+    // clean line between the header and the content, instead of a
+    // blurred shadow. Under the System style there is no rule.
     Column(modifier = modifier) {
         LargeTopAppBar(
             modifier = Modifier,
@@ -164,9 +166,11 @@ fun MorphDropTopAppBar(
             titleContentColor = MaterialTheme.colorScheme.onBackground
         )
         )
-        HorizontalDivider(
-            thickness = 2.dp,
-            color = MaterialTheme.colorScheme.outline
-        )
+        if (isNeoBrutalist) {
+            HorizontalDivider(
+                thickness = 2.dp,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
     }
 }

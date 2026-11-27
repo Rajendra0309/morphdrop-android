@@ -11,12 +11,15 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.morphdrop.app.domain.model.AppThemeStyle
+import com.morphdrop.app.domain.model.isBrutalistStyle
 
 private val EmberLightColorScheme = lightColorScheme(
     primary = EmberPrimaryLight,
@@ -90,6 +93,28 @@ private val EmberDarkColorScheme = darkColorScheme(
     scrim = Color(0xFF000000)
 )
 
+/**
+ * The design language in effect for the composition below
+ * [MorphDropTheme]. The palette ([resolveThemeScheme]) already switches
+ * on it, but the v2.0.0 components also restyle themselves — ink
+ * borders, hard shadows, pastel fills — and those must exist ONLY
+ * under Neo-Brutalist. Components read [isNeoBrutalist] and fall back
+ * to the original Ember/Material look under SYSTEM. Default is
+ * Neo-Brutalist, so previews (which don't set a style) show the
+ * redesigned look.
+ */
+val LocalAppThemeStyle = staticCompositionLocalOf { AppThemeStyle.NEO_BRUTALIST }
+
+/**
+ * True only under the Neo-Brutalist design style. The single gate for
+ * every brutalist treatment in the components: read this, never the
+ * style enum directly, so a missed gate is a grep away.
+ */
+val isNeoBrutalist: Boolean
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalAppThemeStyle.current.isBrutalistStyle()
+
 @Composable
 fun MorphDropTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -133,7 +158,10 @@ fun MorphDropTheme(
         }
     }
 
-    CompositionLocalProvider(LocalMorphColors provides if (darkTheme) darkMorphColors else lightMorphColors) {
+    CompositionLocalProvider(
+        LocalMorphColors provides if (darkTheme) darkMorphColors else lightMorphColors,
+        LocalAppThemeStyle provides appThemeStyle
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.morphdrop.app.domain.model.ConversionType
 import com.morphdrop.app.ui.theme.brutalistCategoryFill
 import com.morphdrop.app.ui.theme.chipColors
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /** Tools whose output format is chosen per conversion, so no single "to X" label is honest. */
 private val MULTI_FORMAT_TOOL_IDS = setOf("image_converter", "image_resize", "heic_to_image", "pdf_to_images")
@@ -63,10 +64,14 @@ fun ConversionCard(
     val interactionSource = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.surface.luminance() < 0.5f
-    val shape = RoundedCornerShape(12.dp)
-    // Pastel fill per category (cream / peach / mint / lemon / peri), ink
-    // border, hard offset shadow — the card is the brutalist unit.
-    val fill = brutalistCategoryFill(conversionType.category, isDark)
+    // Neo-Brutalist only: pastel fill per category (cream / peach /
+    // mint / lemon / peri), ink border, hard offset shadow. Under the
+    // System style the card is the original M3 elevated card — same
+    // layout and content, no brutalist skin.
+    val brutalist = isNeoBrutalist
+    val shape = if (brutalist) RoundedCornerShape(12.dp) else RoundedCornerShape(16.dp)
+    val fill = if (brutalist) brutalistCategoryFill(conversionType.category, isDark)
+        else scheme.surfaceContainerHigh
     // Long-press quick conversion only exists for tools that go through the
     // conversion config screen; dedicated-screen tools (mirroring the
     // special cases in NavGraph) open the same screen on long-press, so
@@ -79,7 +84,10 @@ fun ConversionCard(
 
     Card(
         modifier = modifier
-            .hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+            .then(
+                if (brutalist) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+                else Modifier
+            )
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -105,8 +113,8 @@ fun ConversionCard(
             containerColor = fill,
             contentColor = scheme.onSurface
         ),
-        border = BorderStroke(2.5.dp, scheme.outline),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        border = if (brutalist) BorderStroke(2.5.dp, scheme.outline) else null,
+        elevation = CardDefaults.cardElevation(defaultElevation = if (brutalist) 0.dp else 1.dp)
     ) {
         Column(
             modifier = Modifier
@@ -122,10 +130,10 @@ fun ConversionCard(
             ) {
                 Surface(
                     modifier = Modifier.size(if (isCompact) 40.dp else 48.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = if (brutalist) RoundedCornerShape(12.dp) else RoundedCornerShape(14.dp),
                     color = badgeContainer,
                     contentColor = badgeContent,
-                    border = BorderStroke(2.dp, scheme.outline)
+                    border = if (brutalist) BorderStroke(2.dp, scheme.outline) else null
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(

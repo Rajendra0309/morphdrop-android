@@ -25,8 +25,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.tooling.preview.Preview
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.utils.rememberHapticHelper
 
 @Composable
@@ -39,7 +42,11 @@ fun PrimaryButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val haptic = rememberHapticHelper()
-    val shape = RoundedCornerShape(12.dp)
+    // Neo-Brutalist only: 12dp corners and a hard offset shadow when
+    // enabled. Under the System style the button is the original pill
+    // (CircleShape) with the soft 6dp elevation shadow.
+    val brutalist = isNeoBrutalist
+    val shape = if (brutalist) RoundedCornerShape(12.dp) else CircleShape
     val scheme = MaterialTheme.colorScheme
 
     // Hard offset shadow when enabled, flat when disabled. No border: the
@@ -47,8 +54,12 @@ fun PrimaryButton(
     // outline-colored border would be invisible against it.
     val buttonModifier = modifier
         .then(
-            if (enabled) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
-            else Modifier
+            if (brutalist) {
+                if (enabled) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+                else Modifier
+            } else {
+                Modifier.shadow(elevation = if (enabled) 6.dp else 0.dp, shape = shape)
+            }
         )
         .clip(shape)
         .background(

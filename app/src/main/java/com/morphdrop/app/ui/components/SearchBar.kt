@@ -16,9 +16,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,15 +35,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /**
- * MorphDrop search bar — a custom field, not the M3 SearchBar, so the
- * brutalist skin can control the shape: paper fill, 3dp ink border,
- * 3dp hard offset shadow, 12dp corners, and slimmer than the M3
- * default (48dp tall with a bold placeholder). Behaviour is unchanged:
- * same query, focus handling, keyboard search action and clear button.
- * There is no suggestions dropdown — the expanded/active params exist
- * only so the existing callers (Home, History) need no change.
+ * MorphDrop search bar. Neo-Brutalist only: a custom field — paper
+ * fill, 3dp ink border, 3dp hard offset shadow, 12dp corners, slimmer
+ * than the M3 default (48dp tall with a bold placeholder). Under the
+ * System style it is the original M3 SearchBar from v1.7.0, with its
+ * own default placeholder. Behaviour is identical in both: same query,
+ * focus handling, keyboard search action and clear button. There is no
+ * suggestions dropdown — the expanded/active params exist only so the
+ * existing callers (Home, History) need no change.
  */
 @Composable
 fun MorphDropSearchBar(
@@ -50,6 +55,45 @@ fun MorphDropSearchBar(
     placeholderText: String = "Search 42 tools…",
     active: Boolean = false,
     onActiveChange: (Boolean) -> Unit = {},
+    onSearch: (String) -> Unit = {},
+    focusRequester: FocusRequester = remember { FocusRequester() }
+) {
+    if (isNeoBrutalist) {
+        BrutalistSearchBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            modifier = modifier,
+            placeholderText = placeholderText,
+            onSearch = onSearch,
+            focusRequester = focusRequester
+        )
+    } else {
+        // The v1.7.0 default placeholder — callers that pass their own
+        // (History's "Search history…") keep it; only the Home default
+        // maps back to the original text.
+        LegacySearchBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            modifier = modifier,
+            placeholderText = if (placeholderText == "Search 42 tools…") {
+                "Search conversion tools..."
+            } else {
+                placeholderText
+            },
+            active = active,
+            onActiveChange = onActiveChange,
+            onSearch = onSearch,
+            focusRequester = focusRequester
+        )
+    }
+}
+
+@Composable
+private fun BrutalistSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholderText: String,
     onSearch: (String) -> Unit = {},
     focusRequester: FocusRequester = remember { FocusRequester() }
 ) {
@@ -116,5 +160,68 @@ fun MorphDropSearchBar(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LegacySearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholderText: String,
+    active: Boolean = false,
+    onActiveChange: (Boolean) -> Unit = {},
+    onSearch: (String) -> Unit = {},
+    focusRequester: FocusRequester = remember { FocusRequester() }
+) {
+    SearchBar(
+        inputField = {
+            SearchBarDefaults.InputField(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSearch = onSearch,
+                expanded = active,
+                onExpandedChange = onActiveChange,
+                modifier = Modifier.focusRequester(focusRequester),
+                placeholder = {
+                    Text(
+                        text = placeholderText,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                trailingIcon = {
+                    AnimatedVisibility(
+                        visible = query.isNotEmpty(),
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Clear search",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        expanded = active,
+        onExpandedChange = onActiveChange,
+        modifier = modifier.fillMaxWidth(),
+        colors = SearchBarDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+    ) {
+        // Content for search suggestions if needed in future
     }
 }

@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 sealed class NavItem(val route: String, val icon: ImageVector, val label: String) {
     object Home : NavItem("home", Icons.Default.Home, "Home")
@@ -71,6 +72,10 @@ fun MorphDropBottomNavigation(
         NavItem.History,
         NavItem.Settings
     )
+    // Neo-Brutalist only: paper fill, ink border, hard offset shadow.
+    // Under the System style the pill is the original floating bar —
+    // surfaceContainerHigh with the soft 4dp elevation, no border.
+    val brutalist = isNeoBrutalist
 
     Row(
         modifier = modifier
@@ -81,18 +86,25 @@ fun MorphDropBottomNavigation(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Main Navigation Pill — paper fill, ink border, hard offset shadow.
-        // The blurred shadowElevation is gone.
+        // Main Navigation Pill — paper fill, ink border, hard offset shadow
+        // under Neo-Brutalist. The blurred shadowElevation is gone there;
+        // under the System style the original soft elevation is back.
         Surface(
             shape = RoundedCornerShape(100.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = if (brutalist) MaterialTheme.colorScheme.surface
+                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f),
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+            shadowElevation = if (brutalist) 0.dp else 4.dp,
+            border = if (brutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
             modifier = Modifier
                 .height(64.dp)
                 .wrapContentWidth()
-                .hardShadow(RoundedCornerShape(100.dp), color = MaterialTheme.brutalistShadowColor)
+                .then(
+                    if (brutalist) Modifier.hardShadow(
+                        RoundedCornerShape(100.dp),
+                        color = MaterialTheme.brutalistShadowColor
+                    ) else Modifier
+                )
         ) {
             Row(
                 modifier = Modifier
@@ -123,7 +135,7 @@ fun MorphDropBottomNavigation(
                             .clip(CircleShape)
                             .background(containerColor)
                             .then(
-                                if (isSelected) Modifier.border(
+                                if (brutalist && isSelected) Modifier.border(
                                     BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                                     CircleShape
                                 ) else Modifier
@@ -179,13 +191,19 @@ fun MorphDropBottomNavigation(
                 Surface(
                     onClick = onSearchClick,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
+                    color = if (brutalist) MaterialTheme.colorScheme.surface
+                        else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f),
                     tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                    border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    shadowElevation = if (brutalist) 0.dp else 4.dp,
+                    border = if (brutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
                     modifier = Modifier
                         .size(64.dp)
-                        .hardShadow(CircleShape, color = MaterialTheme.brutalistShadowColor)
+                        .then(
+                            if (brutalist) Modifier.hardShadow(
+                                CircleShape,
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
+                        )
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -221,6 +239,9 @@ fun MorphDropNavigationRail(
         NavItem.History,
         NavItem.Settings
     )
+    // Neo-Brutalist only: the app mark and search button carry ink
+    // borders. Under the System style they are the original plain tiles.
+    val brutalist = isNeoBrutalist
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -234,12 +255,18 @@ fun MorphDropNavigationRail(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // App mark
+            val markShape = if (brutalist) RoundedCornerShape(12.dp) else RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(markShape)
                     .background(MaterialTheme.colorScheme.primaryContainer)
-                    .border(BorderStroke(2.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(12.dp)),
+                    .then(
+                        if (brutalist) Modifier.border(
+                            BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                            markShape
+                        ) else Modifier
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -265,7 +292,7 @@ fun MorphDropNavigationRail(
                         onClick = onSearchClick,
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                        border = if (brutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
                         modifier = Modifier.size(56.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {

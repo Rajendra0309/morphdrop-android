@@ -32,13 +32,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.utils.rememberHapticHelper
 
 /**
  * The one button component. Variants: Primary (filled, 56dp), Secondary
- * (outlined, 48dp), Ghost (text-like, 48dp). Single 16dp shape language,
- * Role.Button semantics, haptic feedback on tap, and a quiet disabled state
- * (flat surface tones — never a gradient).
+ * (outlined, 48dp), Ghost (text-like, 48dp). Role.Button semantics,
+ * haptic feedback on tap, and a quiet disabled state (flat surface
+ * tones — never a gradient). Neo-Brutalist only: 12dp corners, hard
+ * offset shadow, Secondary on a surface fill with a 2.5dp ink border.
+ * Under the System style the shape is 16dp, there is no hard shadow,
+ * and Secondary is the original transparent outline button.
  */
 enum class MorphButtonVariant { Primary, Secondary, Ghost }
 
@@ -53,7 +57,8 @@ fun MorphButton(
     contentDescription: String? = null,
 ) {
     val haptic = rememberHapticHelper()
-    val shape = RoundedCornerShape(12.dp)
+    val brutalist = isNeoBrutalist
+    val shape = if (brutalist) RoundedCornerShape(12.dp) else RoundedCornerShape(16.dp)
     val minHeight = if (variant == MorphButtonVariant.Primary) 56.dp else 48.dp
     val scheme = MaterialTheme.colorScheme
     val shadowColor = MaterialTheme.brutalistShadowColor
@@ -69,9 +74,15 @@ fun MorphButton(
             border = null
         }
         MorphButtonVariant.Secondary -> {
-            containerColor = scheme.surface
-            contentColor = if (enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.38f)
-            border = BorderStroke(2.5.dp, if (enabled) scheme.outline else scheme.outlineVariant)
+            if (brutalist) {
+                containerColor = scheme.surface
+                contentColor = if (enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.38f)
+                border = BorderStroke(2.5.dp, if (enabled) scheme.outline else scheme.outlineVariant)
+            } else {
+                containerColor = Color.Transparent
+                contentColor = if (enabled) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.38f)
+                border = BorderStroke(1.dp, if (enabled) scheme.outline else scheme.outlineVariant)
+            }
         }
         MorphButtonVariant.Ghost -> {
             containerColor = Color.Transparent
@@ -80,9 +91,9 @@ fun MorphButton(
         }
     }
 
-    // Hard offset shadow on the filled and outlined variants; the ghost
-    // variant and the disabled state stay flat.
-    val shadowModifier = if (enabled && variant != MorphButtonVariant.Ghost) {
+    // Hard offset shadow on the filled and outlined variants, Neo-Brutalist
+    // only; the ghost variant and the disabled state stay flat.
+    val shadowModifier = if (brutalist && enabled && variant != MorphButtonVariant.Ghost) {
         Modifier.hardShadow(shape, color = shadowColor)
     } else {
         Modifier

@@ -97,6 +97,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -125,6 +126,7 @@ import com.morphdrop.app.ui.navigation.Screen
 import com.morphdrop.app.ui.theme.BrutalistCreamDark
 import com.morphdrop.app.ui.theme.BrutalistCreamLight
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.util.TimeUtils
 import com.morphdrop.app.util.FileHelper
 import kotlinx.coroutines.launch
@@ -844,19 +846,24 @@ fun HomeScreenContent(
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                    Text(
-                        text = buildAnnotatedString {
+                    // "Done." sits on an ink chip with a lemon label,
+                    // Neo-Brutalist only — same words, same order, just
+                    // the accent. Under the System style it is plain text.
+                    val taglineText = if (isNeoBrutalist) {
+                        buildAnnotatedString {
                             append("Drop. Transform. ")
-                            // "Done." sits on an ink chip with a lemon
-                            // label, as in the mockup — same words, same
-                            // order, just the accent.
                             withStyle(
                                 SpanStyle(
                                     background = MaterialTheme.colorScheme.primary,
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 )
                             ) { append(" Done. ") }
-                        },
+                        }
+                    } else {
+                        AnnotatedString("Drop. Transform. Done.")
+                    }
+                    Text(
+                        text = taglineText,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary
@@ -970,31 +977,49 @@ private enum class HomeFilter {
 private fun DropZoneCard(onPickFile: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.surface.luminance() < 0.5f
-    // Lavender fill (the Conversions pastel), dashed ink border and a
-    // hard offset shadow — the drop zone is the hero of the grid, so it
-    // carries the full brutalist treatment. Copy is exactly as before.
+    // Neo-Brutalist only: lavender fill (the Conversions pastel),
+    // dashed ink border and a hard offset shadow — the drop zone is
+    // the hero of the grid, so it carries the full brutalist
+    // treatment. Under the System style it is the original soft card:
+    // primaryContainer at 0.35 alpha, a 2dp dashed primary border,
+    // no shadow. Copy is exactly as before, in both styles.
+    val brutalist = isNeoBrutalist
     val shape = RoundedCornerShape(20.dp)
     Surface(
         onClick = onPickFile,
         shape = shape,
-        color = if (isDark) BrutalistCreamDark else BrutalistCreamLight,
+        color = if (brutalist) {
+            if (isDark) BrutalistCreamDark else BrutalistCreamLight
+        } else {
+            scheme.primaryContainer.copy(alpha = 0.35f)
+        },
         modifier = Modifier
             .fillMaxWidth()
-            .hardShadow(shape, offset = 4.dp, color = MaterialTheme.brutalistShadowColor)
+            .then(
+                if (brutalist) Modifier.hardShadow(
+                    shape,
+                    offset = 4.dp,
+                    color = MaterialTheme.brutalistShadowColor
+                ) else Modifier
+            )
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .dashedBorder(2.5.dp, scheme.outline, 20.dp)
+                .dashedBorder(
+                    if (brutalist) 2.5.dp else 2.dp,
+                    if (brutalist) scheme.outline else scheme.primary.copy(alpha = 0.6f),
+                    20.dp
+                )
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = scheme.surface,
-                    contentColor = scheme.onSurface,
-                    border = BorderStroke(2.dp, scheme.outline),
+                    color = if (brutalist) scheme.surface else scheme.primaryContainer,
+                    contentColor = if (brutalist) scheme.onSurface else scheme.onPrimaryContainer,
+                    border = if (brutalist) BorderStroke(2.dp, scheme.outline) else null,
                     modifier = Modifier.size(52.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -1028,18 +1053,29 @@ private fun DropZoneCard(onPickFile: () -> Unit) {
 private fun FavoritesSeeAllCard(count: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
+    // Neo-Brutalist only: paper fill, ink border, hard offset shadow.
+    // Under the System style it is the original low-container card
+    // with a primary-colored label.
+    val brutalist = isNeoBrutalist
     Card(
         onClick = onClick,
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = scheme.surface,
+            containerColor = if (brutalist) scheme.surface else scheme.surfaceContainerLow,
             contentColor = scheme.onSurface
         ),
-        border = BorderStroke(2.5.dp, scheme.outline),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = if (brutalist) BorderStroke(2.5.dp, scheme.outline) else null,
+        elevation = if (brutalist) CardDefaults.cardElevation(defaultElevation = 0.dp)
+            else CardDefaults.cardElevation(),
         modifier = Modifier
             .width(110.dp)
-            .hardShadow(shape, offset = 4.dp, color = MaterialTheme.brutalistShadowColor)
+            .then(
+                if (brutalist) Modifier.hardShadow(
+                    shape,
+                    offset = 4.dp,
+                    color = MaterialTheme.brutalistShadowColor
+                ) else Modifier
+            )
     ) {
         Box(
             modifier = Modifier
@@ -1051,7 +1087,7 @@ private fun FavoritesSeeAllCard(count: Int, onClick: () -> Unit) {
                 text = "See all $count",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface
+                color = if (brutalist) scheme.onSurface else scheme.primary
             )
         }
     }

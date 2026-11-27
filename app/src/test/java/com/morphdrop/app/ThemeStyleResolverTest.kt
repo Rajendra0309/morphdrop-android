@@ -1,12 +1,21 @@
 package com.morphdrop.app
 
 import com.morphdrop.app.domain.model.AppThemeStyle
+import com.morphdrop.app.domain.model.isBrutalistStyle
 import com.morphdrop.app.ui.theme.ResolvedThemeScheme
 import com.morphdrop.app.ui.theme.resolveThemeScheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThemeStyleResolverTest {
+
+    @Test
+    fun `only neo brutalist carries the brutalist skin`() {
+        assertTrue(AppThemeStyle.NEO_BRUTALIST.isBrutalistStyle())
+        assertFalse(AppThemeStyle.SYSTEM.isBrutalistStyle())
+    }
 
     @Test
     fun `neo brutalist wins over wallpaper colors on supported devices`() {

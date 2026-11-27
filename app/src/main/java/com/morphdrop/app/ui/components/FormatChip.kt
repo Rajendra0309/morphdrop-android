@@ -20,14 +20,16 @@ import androidx.compose.ui.unit.sp
 import com.morphdrop.app.domain.model.FileType
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.formatChipColors
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /**
  * Single format chip implementation (replaces FormatBadge).
  *
  * Rules: container color at full opacity, text in the matching on-container
- * color, uppercase monospace, never raw neon color as body text. The chip
- * carries a 1.5dp outline border — the neo-brutalist pill — but no hard
- * shadow: at 10sp the offset shadow would muddy the label.
+ * color, uppercase monospace, never raw neon color as body text. Under
+ * Neo-Brutalist the chip carries a 1.5dp outline border — the
+ * neo-brutalist pill — but no hard shadow: at 10sp the offset shadow
+ * would muddy the label. Under the System style there is no border.
  */
 @Composable
 fun FormatChip(
@@ -41,7 +43,7 @@ fun FormatChip(
         shape = RoundedCornerShape(6.dp),
         color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+        border = if (isNeoBrutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null
     ) {
         Text(
             text = format.uppercase(),
