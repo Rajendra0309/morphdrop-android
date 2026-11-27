@@ -123,8 +123,8 @@ import com.morphdrop.app.ui.components.TransformIndicator
 import com.morphdrop.app.ui.components.brutalistShadowColor
 import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.navigation.Screen
-import com.morphdrop.app.ui.theme.BrutalistCreamDark
-import com.morphdrop.app.ui.theme.BrutalistCreamLight
+import com.morphdrop.app.ui.theme.BrutalistLemonDark
+import com.morphdrop.app.ui.theme.BrutalistLemonLight
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.util.TimeUtils
@@ -876,7 +876,9 @@ fun HomeScreenContent(
                         focusRequester = focusRequester,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 4.dp)
+                            // 16dp of air between the tagline and the
+                            // search bar — it sat almost touching it.
+                            .padding(top = 16.dp, bottom = 4.dp)
                     )
                     Box(modifier = Modifier.fillMaxWidth()) {
                         LazyRow(
@@ -977,10 +979,12 @@ private enum class HomeFilter {
 private fun DropZoneCard(onPickFile: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.surface.luminance() < 0.5f
-    // Neo-Brutalist only: lavender fill (the Conversions pastel),
+    // Neo-Brutalist only: lemon fill (the primaryContainer pastel),
     // dashed ink border and a hard offset shadow — the drop zone is
     // the hero of the grid, so it carries the full brutalist
-    // treatment. Under the System style it is the original soft card:
+    // treatment. Lemon, not lavender: the tool cards right below it
+    // are lavender, and the same fill made the box blend in.
+    // Under the System style it is the original soft card:
     // primaryContainer at 0.35 alpha, a 2dp dashed primary border,
     // no shadow. Copy is exactly as before, in both styles.
     val brutalist = isNeoBrutalist
@@ -989,7 +993,7 @@ private fun DropZoneCard(onPickFile: () -> Unit) {
         onClick = onPickFile,
         shape = shape,
         color = if (brutalist) {
-            if (isDark) BrutalistCreamDark else BrutalistCreamLight
+            if (isDark) BrutalistLemonDark else BrutalistLemonLight
         } else {
             scheme.primaryContainer.copy(alpha = 0.35f)
         },

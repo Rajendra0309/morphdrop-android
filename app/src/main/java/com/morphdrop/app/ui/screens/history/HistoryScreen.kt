@@ -50,7 +50,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +88,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.morphdrop.app.MainViewModel
 import com.morphdrop.app.data.local.entity.ConversionHistoryEntity
 import com.morphdrop.app.domain.model.ConversionType
+import com.morphdrop.app.ui.components.BrutalistFilterChip
 import com.morphdrop.app.ui.components.EmptyState
 import com.morphdrop.app.ui.components.MorphDropSearchBar
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
@@ -447,10 +447,13 @@ fun HistoryScreenContent(
                         modifier = Modifier.padding(bottom = 4.dp)
                     ) {
                         items(HistoryFilter.entries) { chipFilter ->
-                            FilterChip(
+                            // Same chip as Home, so both screens match:
+                            // brutalist pill under Neo-Brutalist, plain
+                            // M3 chip under System (gating is inside it).
+                            BrutalistFilterChip(
                                 selected = filter == chipFilter,
                                 onClick = { onFilterChange(chipFilter) },
-                                label = { Text(chipFilter.label) },
+                                label = chipFilter.label,
                                 leadingIcon = if (filter == chipFilter) {
                                     {
                                         Icon(

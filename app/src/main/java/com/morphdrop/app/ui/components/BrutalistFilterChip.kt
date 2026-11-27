@@ -13,11 +13,14 @@ import androidx.compose.ui.unit.dp
 import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /**
- * Home filter chip in the neo-brutalist skin: pill shape, 2.5dp ink
- * border, paper fill, hard offset shadow; selected = ink fill with a
- * paper label, bold throughout. The Audio/Archives chips keep a lemon
- * tint while unselected — they are the newest categories. Selection
- * behaviour and semantics are the M3 FilterChip's, unchanged.
+ * Home filter chip in the neo-brutalist skin: pill shape, 2dp ink
+ * border, paper fill, 1.5dp hard offset shadow; selected = ink fill
+ * with a paper label, bold throughout. The shadow and border are
+ * deliberately lighter than the cards' (4dp/2.5dp) — a full-strength
+ * slab under a small pill reads as a heavy black block. The
+ * Audio/Archives chips keep a lemon tint while unselected — they are
+ * the newest categories. Selection behaviour and semantics are the M3
+ * FilterChip's, unchanged.
  *
  * Neo-Brutalist only: under the System style this is a plain M3
  * FilterChip (default colors, border and label weight) — the
@@ -50,7 +53,7 @@ fun BrutalistFilterChip(
         modifier = if (brutalist) {
             modifier.hardShadow(
                 shape = shape,
-                offset = 2.5.dp,
+                offset = 1.5.dp,
                 color = MaterialTheme.brutalistShadowColor
             )
         } else {
@@ -75,8 +78,8 @@ fun BrutalistFilterChip(
                 selected = selected,
                 borderColor = scheme.outline,
                 selectedBorderColor = scheme.outline,
-                borderWidth = 2.5.dp,
-                selectedBorderWidth = 2.5.dp
+                borderWidth = 2.dp,
+                selectedBorderWidth = 2.dp
             )
         } else {
             FilterChipDefaults.filterChipBorder(
