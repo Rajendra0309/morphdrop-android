@@ -54,7 +54,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.morphdrop.app.ui.components.BrutalistFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -813,20 +813,20 @@ fun HomeScreenContent(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             item {
-                                FilterChip(
+                                BrutalistFilterChip(
                                     selected = selectedFilter == HomeFilter.ALL,
                                     onClick = { selectedFilter = HomeFilter.ALL },
-                                    label = { Text("All ${ConversionType.defaultList.size}") },
+                                    label = "All ${ConversionType.defaultList.size}",
                                     modifier = Modifier.semantics {
                                         contentDescription = "Show all ${ConversionType.defaultList.size} tools"
                                     }
                                 )
                             }
                             item {
-                                FilterChip(
+                                BrutalistFilterChip(
                                     selected = selectedFilter == HomeFilter.FAVORITES,
                                     onClick = { selectedFilter = HomeFilter.FAVORITES },
-                                    label = { Text("Favorites") },
+                                    label = "Favorites",
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Favorite,
@@ -849,10 +849,20 @@ fun HomeScreenContent(
                             categoryFilters.forEach { (filter, categoryName) ->
                                 val count = ConversionType.defaultList.count { it.category == categoryName }
                                 item {
-                                    FilterChip(
+                                    BrutalistFilterChip(
                                         selected = selectedFilter == filter,
                                         onClick = { selectedFilter = filter },
-                                        label = { Text("$categoryName $count") },
+                                        label = "$categoryName $count",
+                                        // The new categories keep a lemon
+                                        // tint while unselected, as in the
+                                        // mockup — Audio and Archives are
+                                        // the v1.7.0 additions.
+                                        unselectedContainerColor =
+                                            if (filter == HomeFilter.AUDIO || filter == HomeFilter.ARCHIVES) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surface
+                                            },
                                         modifier = Modifier.semantics {
                                             contentDescription = "Filter by $categoryName, $count tools"
                                         }
