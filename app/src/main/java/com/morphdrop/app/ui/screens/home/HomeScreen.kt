@@ -95,11 +95,15 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -754,7 +758,11 @@ fun HomeScreenContent(
                         .background(MaterialTheme.colorScheme.background)
                         .onGloballyPositioned { headerHeightPx = it.size.height }
                         .padding(
-                            top = innerPadding.calculateTopPadding(),
+                            // 16dp of breathing room above the title, under
+                            // the status bar (mockup v2). The header height
+                            // is measured, so the grid's top padding follows
+                            // automatically — no scroll behaviour changes.
+                            top = innerPadding.calculateTopPadding() + 16.dp,
                             start = 16.dp,
                             end = 16.dp,
                             bottom = 8.dp
@@ -762,12 +770,27 @@ fun HomeScreenContent(
                 ) {
                     Text(
                         text = "MorphDrop",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 27.sp,
+                            letterSpacing = (-0.5).sp,
+                            lineHeight = 30.sp
+                        ),
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Drop. Transform. Done.",
+                        text = buildAnnotatedString {
+                            append("Drop. Transform. ")
+                            // "Done." sits on an ink chip with a lemon
+                            // label, as in the mockup — same words, same
+                            // order, just the accent.
+                            withStyle(
+                                SpanStyle(
+                                    background = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            ) { append(" Done. ") }
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary
