@@ -87,6 +87,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -117,7 +118,10 @@ import com.morphdrop.app.ui.components.MorphDropSearchBar
 import com.morphdrop.app.ui.components.MorphScaffold
 import com.morphdrop.app.ui.components.SectionHeader
 import com.morphdrop.app.ui.components.TransformIndicator
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.navigation.Screen
+import com.morphdrop.app.ui.theme.BrutalistCreamDark
+import com.morphdrop.app.ui.theme.BrutalistCreamLight
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.util.TimeUtils
 import com.morphdrop.app.util.FileHelper
@@ -903,24 +907,32 @@ private enum class HomeFilter {
 @Composable
 private fun DropZoneCard(onPickFile: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    // Lavender fill (the Conversions pastel), dashed ink border and a
+    // hard offset shadow — the drop zone is the hero of the grid, so it
+    // carries the full brutalist treatment. Copy is exactly as before.
+    val shape = RoundedCornerShape(20.dp)
     Surface(
         onClick = onPickFile,
-        shape = RoundedCornerShape(20.dp),
-        color = scheme.primaryContainer.copy(alpha = 0.35f),
-        modifier = Modifier.fillMaxWidth()
+        shape = shape,
+        color = if (isDark) BrutalistCreamDark else BrutalistCreamLight,
+        modifier = Modifier
+            .fillMaxWidth()
+            .hardShadow(shape, offset = 4.dp, color = MaterialTheme.brutalistShadowColor)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .dashedBorder(2.dp, scheme.primary.copy(alpha = 0.6f), 20.dp)
+                .dashedBorder(2.5.dp, scheme.outline, 20.dp)
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = scheme.primaryContainer,
-                    contentColor = scheme.onPrimaryContainer,
+                    color = scheme.surface,
+                    contentColor = scheme.onSurface,
+                    border = BorderStroke(2.dp, scheme.outline),
                     modifier = Modifier.size(52.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
