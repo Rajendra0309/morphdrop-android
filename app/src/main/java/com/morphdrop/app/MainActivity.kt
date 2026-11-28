@@ -622,13 +622,16 @@ class MainActivity : ComponentActivity() {
                     val searchableScreens = listOf(Screen.Home.route, Screen.History.route)
                     val isSearchable = currentRoute in searchableScreens
 
-                    // Scroll-driven search button beside the navbar (restored): hide it
-                    // when leaving the searchable screens so it never lingers.
-                    val showSearchFab by viewModel.showSearchFab.collectAsState()
+                    // Permanent search button beside the navbar on the
+                    // searchable screens (Home + History); the bar it opens
+                    // lives at the bottom of those screens. Reset when
+                    // leaving them so the tap action never lingers, and
+                    // the navbar comes back if a screen hid it to type.
                     val onSearchFabClick by viewModel.onSearchFabClick.collectAsState()
+                    val isBottomNavVisible by viewModel.isBottomNavVisible.collectAsState()
                     LaunchedEffect(currentRoute) {
                         if (!isSearchable) {
-                            viewModel.resetSearchFab()
+                            viewModel.resetSearch()
                         }
                     }
 
@@ -687,7 +690,7 @@ class MainActivity : ComponentActivity() {
                                     MorphDropNavigationRail(
                                         currentRoute = currentRoute,
                                         onNavigate = onTopLevelNavigate,
-                                        showSearchIcon = isSearchable && showSearchFab,
+                                        showSearchIcon = isSearchable,
                                         onSearchClick = {
                                             onSearchFabClick?.invoke()
                                         }
@@ -706,11 +709,11 @@ class MainActivity : ComponentActivity() {
                                         isExpanded = isExpanded
                                     )
 
-                                    if (!isExpanded && showBottomNav) {
+                                    if (!isExpanded && showBottomNav && isBottomNavVisible) {
                                         MorphDropBottomNavigation(
                                             currentRoute = currentRoute,
                                             onNavigate = onTopLevelNavigate,
-                                            showSearchIcon = isSearchable && showSearchFab,
+                                            showSearchIcon = isSearchable,
                                             onSearchClick = {
                                                 onSearchFabClick?.invoke()
                                             },

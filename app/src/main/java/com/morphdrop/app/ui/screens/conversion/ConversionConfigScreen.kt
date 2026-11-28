@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1276,12 +1277,24 @@ private fun FileDropZone(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // "Change" used to squeeze to "Cha": the row is
+                    // Change + Add More + Remove, and each button carried
+                    // a 20dp icon + 24dp side padding. Dropping the icons
+                    // and tightening the side padding to 12dp on this row
+                    // only lets all three size to their content. The
+                    // "Select File" state (one button, full width) keeps
+                    // its icon and roomy padding.
                     MorphButton(
                         text = if (hasFile) "Change" else "Select File",
                         onClick = { onPickFile(false) },
                         variant = MorphButtonVariant.Secondary,
                         modifier = Modifier.weight(1f),
-                        leadingIcon = Icons.Default.UploadFile
+                        leadingIcon = if (hasFile) null else Icons.Default.UploadFile,
+                        contentPadding = if (hasFile) {
+                            PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                        } else {
+                            PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                        }
                     )
                     // Add More is for every multi-file tool, not just
                     // Merge PDF: without it, Create ZIP / Create TAR.GZ
@@ -1297,7 +1310,7 @@ private fun FileDropZone(
                             onClick = { onPickFile(true) },
                             variant = MorphButtonVariant.Secondary,
                             modifier = Modifier.weight(1f),
-                            leadingIcon = Icons.Default.Add
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                         )
                     }
                     if (hasFile) {

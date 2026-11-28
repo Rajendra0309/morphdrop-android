@@ -31,10 +31,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.morphdrop.app.ui.theme.BrutalistLemonDark
+import com.morphdrop.app.ui.theme.BrutalistLemonLight
 import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /**
@@ -46,6 +49,11 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
  * focus handling, keyboard search action and clear button. There is no
  * suggestions dropdown — the expanded/active params exist only so the
  * existing callers (Home, History) need no change.
+ *
+ * [highlighted] is the bottom bar's active state: while the bottom
+ * search bar is open it fills lemon (the selected tab's highlight in
+ * the navbar), so the open bar reads as active at a glance. Under the
+ * System style the highlight is the primary container instead.
  */
 @Composable
 fun MorphDropSearchBar(
@@ -56,6 +64,7 @@ fun MorphDropSearchBar(
     active: Boolean = false,
     onActiveChange: (Boolean) -> Unit = {},
     onSearch: (String) -> Unit = {},
+    highlighted: Boolean = false,
     focusRequester: FocusRequester = remember { FocusRequester() }
 ) {
     if (isNeoBrutalist) {
@@ -65,6 +74,7 @@ fun MorphDropSearchBar(
             modifier = modifier,
             placeholderText = placeholderText,
             onSearch = onSearch,
+            highlighted = highlighted,
             focusRequester = focusRequester
         )
     } else {
@@ -83,6 +93,7 @@ fun MorphDropSearchBar(
             active = active,
             onActiveChange = onActiveChange,
             onSearch = onSearch,
+            highlighted = highlighted,
             focusRequester = focusRequester
         )
     }
@@ -95,16 +106,25 @@ private fun BrutalistSearchBar(
     modifier: Modifier = Modifier,
     placeholderText: String,
     onSearch: (String) -> Unit = {},
+    highlighted: Boolean = false,
     focusRequester: FocusRequester = remember { FocusRequester() }
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
+    // Highlighted (bottom bar open): lemon fill, like the selected tab
+    // in the navbar. Dark theme flips to the darker lemon, same as the
+    // drop zone's inversion.
+    val isDark = scheme.surface.luminance() < 0.5f
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .hardShadow(shape, offset = 3.dp, color = MaterialTheme.brutalistShadowColor),
         shape = shape,
-        color = scheme.surface,
+        color = if (highlighted) {
+            if (isDark) BrutalistLemonDark else BrutalistLemonLight
+        } else {
+            scheme.surface
+        },
         border = BorderStroke(3.dp, scheme.outline)
     ) {
         Row(
@@ -173,6 +193,7 @@ private fun LegacySearchBar(
     active: Boolean = false,
     onActiveChange: (Boolean) -> Unit = {},
     onSearch: (String) -> Unit = {},
+    highlighted: Boolean = false,
     focusRequester: FocusRequester = remember { FocusRequester() }
 ) {
     SearchBar(
@@ -219,7 +240,11 @@ private fun LegacySearchBar(
         onExpandedChange = onActiveChange,
         modifier = modifier.fillMaxWidth(),
         colors = SearchBarDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = if (highlighted) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            }
         )
     ) {
         // Content for search suggestions if needed in future

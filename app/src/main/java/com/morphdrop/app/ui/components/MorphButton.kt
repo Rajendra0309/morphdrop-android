@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -60,6 +61,13 @@ fun MorphButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     contentDescription: String? = null,
+    /**
+     * Inner padding of the label row. The default 24dp sides are roomy;
+     * a cramped row (the file card's Change / Add More / Remove) can
+     * pass tighter padding so its buttons size to their content instead
+     * of truncating. Every existing caller keeps the default.
+     */
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
 ) {
     val haptic = rememberHapticHelper()
     val brutalist = isNeoBrutalist
@@ -140,7 +148,7 @@ fun MorphButton(
         border = border,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            modifier = Modifier.padding(contentPadding),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {

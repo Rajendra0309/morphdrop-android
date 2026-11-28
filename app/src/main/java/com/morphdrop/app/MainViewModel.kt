@@ -119,25 +119,29 @@ class MainViewModel @Inject constructor(
     private val _whatsNewInfo = MutableStateFlow<WhatsNewInfo?>(savedStateHandle.get<WhatsNewInfo?>("whats_new_info"))
     val whatsNewInfo = _whatsNewInfo.asStateFlow()
 
-    // Scroll-driven search button beside the bottom navbar (Home + History).
-    // Screens push visibility + click action here; MainActivity renders the icon.
-    private val _showSearchFab = MutableStateFlow(false)
-    val showSearchFab = _showSearchFab.asStateFlow()
-
+    // Bottom search (Home + History redesign): the search button beside
+    // the navbar is permanent on those screens, and tapping it opens the
+    // bottom search bar. Screens push the tap action here; MainActivity
+    // renders the button. While the user is typing (keyboard open) the
+    // bottom navbar hides, so the bar and the pill never fight for the
+    // same space — screens push that visibility here too.
     private val _onSearchFabClick = MutableStateFlow<(() -> Unit)?>(null)
     val onSearchFabClick = _onSearchFabClick.asStateFlow()
 
-    fun setSearchFabVisibility(show: Boolean) {
-        _showSearchFab.value = show
-    }
+    private val _isBottomNavVisible = MutableStateFlow(true)
+    val isBottomNavVisible = _isBottomNavVisible.asStateFlow()
 
     fun setOnSearchFabClick(action: (() -> Unit)?) {
         _onSearchFabClick.value = action
     }
 
-    fun resetSearchFab() {
-        _showSearchFab.value = false
+    fun setBottomNavVisible(visible: Boolean) {
+        _isBottomNavVisible.value = visible
+    }
+
+    fun resetSearch() {
         _onSearchFabClick.value = null
+        _isBottomNavVisible.value = true
     }
 
     /**

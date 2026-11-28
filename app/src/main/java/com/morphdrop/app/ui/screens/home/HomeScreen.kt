@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -65,7 +66,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,6 +130,7 @@ import com.morphdrop.app.ui.theme.BrutalistLemonDark
 import com.morphdrop.app.ui.theme.BrutalistLemonLight
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.isNeoBrutalist
+import com.morphdrop.app.ui.util.rememberImeVisible
 import com.morphdrop.app.ui.util.TimeUtils
 import com.morphdrop.app.util.FileHelper
 import kotlinx.coroutines.launch
@@ -243,7 +244,7 @@ fun HomeScreen(
             }
         },
         onDismissLastPdf = mainViewModel::clearLastOpenedPdf,
-        setSearchFabVisibility = mainViewModel::setSearchFabVisibility,
+        setBottomNavVisible = mainViewModel::setBottomNavVisible,
         setOnSearchFabClick = mainViewModel::setOnSearchFabClick,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onToggleFavorite = viewModel::onToggleFavorite,
@@ -328,7 +329,7 @@ fun HomeScreenContent(
     onQuickConvert: (String) -> Unit = {},
     onOpenRoute: (String) -> Unit = {},
     onNavigate: (String) -> Unit,
-    setSearchFabVisibility: (Boolean) -> Unit = {},
+    setBottomNavVisible: (Boolean) -> Unit = {},
     setOnSearchFabClick: ((() -> Unit)?) -> Unit = {},
     gridColumns: Int = 2,
     hasNavigationRail: Boolean = false
@@ -410,45 +411,47 @@ fun HomeScreenContent(
         }
     }
 
-    // Search button beside the bottom nav, only while the search bar has
-    // scrolled out of view: tapping it jumps to the top and focuses
-    // search. MainActivity clears it when leaving the searchable screens.
-    val isScrolledDown by remember {
-        derivedStateOf {
-            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
-        }
+    // Bottom search bar (redesign): opened from the permanent search
+    // button beside the navbar. While it is open the bar is lemon-filled
+    // (active, like the selected tab); it docks above the keyboard while
+    // typing, and floats above the navbar once the keyboard closes.
+    // Back closes the keyboard first (the IME takes that press), then
+    // the bar. Closing the bar clears the query, so the grid never sits
+    // filtered with no search field on screen.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    // Keyboard state drives the bar's dock position (above the keyboard
+    // while typing, floating above the pill once it closes) and whether
+    // the navbar hides. See rememberImeVisible for why this is not a
+    // WindowInsets read.
+    val imeVisible = rememberImeVisible()
+    fun closeSearch() {
+        searchOpen = false
+        onSearchQueryChange("")
+        keyboardController?.hide()
     }
-    LaunchedEffect(isScrolledDown) {
-        setSearchFabVisibility(isScrolledDown)
-    }
-    // The navbar search shortcut cannot focus the field straight after
-    // scrolling: while the header is hidden, AnimatedVisibility has
-    // removed the search bar from composition, so an immediate
-    // requestFocus() lands on nothing and the keyboard never opens.
-    // Instead the tap only scrolls and raises this flag; the effect
-    // below focuses once the header is back and attached.
-    var pendingSearchFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(headerVisible, pendingSearchFocus) {
-        if (pendingSearchFocus && headerVisible) {
-            // Let the header's enter animation attach the field first.
+    BackHandler(enabled = searchOpen && !imeVisible) { closeSearch() }
+    LaunchedEffect(searchOpen) {
+        if (searchOpen) {
+            // Let the bar attach first, then focus it and raise the keyboard.
             kotlinx.coroutines.delay(100)
             focusRequester.requestFocus()
             keyboardController?.show()
-            pendingSearchFocus = false
         }
+    }
+    // The navbar hides only while typing: keyboard open + search open.
+    // Once the keyboard closes the bar floats above the pill instead.
+    LaunchedEffect(searchOpen, imeVisible) {
+        setBottomNavVisible(!(searchOpen && imeVisible))
     }
     LaunchedEffect(Unit) {
         setOnSearchFabClick {
-            coroutineScope.launch {
-                gridState.scrollToItem(0)
-                pendingSearchFocus = true
-            }
+            if (searchOpen) closeSearch() else searchOpen = true
         }
     }
     DisposableEffect(Unit) {
         onDispose {
-            setSearchFabVisibility(false)
             setOnSearchFabClick(null)
+            setBottomNavVisible(true)
         }
     }
 
@@ -916,19 +919,15 @@ fun HomeScreenContent(
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        MorphDropSearchBar(
-                            query = searchQuery,
-                            onQueryChange = onSearchQueryChange,
-                            active = false,
-                            onActiveChange = { },
-                            focusRequester = focusRequester,
+                        // No search bar up here any more: search lives in
+                        // the bottom bar, opened from the button beside
+                        // the navbar. 12dp of air between the tagline
+                        // and the chips, now that the bar is gone.
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                // 16dp of air between the tagline and the
-                                // search bar — it sat almost touching it.
-                                .padding(top = 16.dp, bottom = 4.dp)
-                        )
-                        Box(modifier = Modifier.fillMaxWidth()) {
+                                .padding(top = 12.dp)
+                        ) {
                             LazyRow(
                                 state = chipsListState,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1098,6 +1097,53 @@ fun HomeScreenContent(
                         )
                     }
                 }
+            }
+            // Bottom search bar (redesign): lemon-filled while open, so
+            // it reads as active. It docks 8dp above the keyboard while
+            // typing and floats 16dp above the pill once the keyboard
+            // closes (the pill is 64dp + 16dp margin = 80dp tall).
+            AnimatedVisibility(
+                visible = searchOpen,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeIn(
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeOut(
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            ) {
+                MorphDropSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    placeholderText = "Search 42 tools…",
+                    focusRequester = focusRequester,
+                    highlighted = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = if (imeVisible) 8.dp else 96.dp
+                        )
+                )
             }
         }
     }

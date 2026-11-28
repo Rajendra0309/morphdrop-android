@@ -2,6 +2,15 @@ package com.morphdrop.app.ui.screens.history
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,6 +78,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,6 +103,8 @@ import com.morphdrop.app.ui.components.EmptyState
 import com.morphdrop.app.ui.components.MorphDropSearchBar
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
+import com.morphdrop.app.ui.util.rememberImeVisible
 import com.morphdrop.app.ui.util.TimeUtils
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -143,7 +155,7 @@ fun HistoryScreen(
             }
         },
         onItemClick = stabilizedOnDetail,
-        setSearchFabVisibility = mainViewModel::setSearchFabVisibility,
+        setBottomNavVisible = mainViewModel::setBottomNavVisible,
         setOnSearchFabClick = mainViewModel::setOnSearchFabClick,
         isExpanded = isExpanded
     )
@@ -209,7 +221,7 @@ fun HistoryScreenContent(
     onDeleteItem: (ConversionHistoryEntity) -> Unit,
     onRestoreItem: (ConversionHistoryEntity) -> Unit,
     onItemClick: (ConversionHistoryEntity) -> Unit,
-    setSearchFabVisibility: (Boolean) -> Unit = {},
+    setBottomNavVisible: (Boolean) -> Unit = {},
     setOnSearchFabClick: ((() -> Unit)?) -> Unit = {},
     isExpanded: Boolean = false
 ) {
@@ -248,28 +260,46 @@ fun HistoryScreenContent(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    // Scroll-driven search button beside the navbar: appears once the search
-    // bar has scrolled out of view; tapping scrolls back up and focuses search.
-    val showSearchFab by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 }
+    // Bottom search bar (redesign): opened from the permanent search
+    // button beside the navbar. Lemon-filled while open (active, like
+    // the selected tab); docks above the keyboard while typing, floats
+    // above the navbar once the keyboard closes. Back closes the
+    // keyboard first (the IME takes that press), then the bar. Closing
+    // the bar clears the query.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    // Keyboard state drives the bar's dock position (above the keyboard
+    // while typing, floating above the pill once it closes) and whether
+    // the navbar hides. See rememberImeVisible for why this is not a
+    // WindowInsets read.
+    val imeVisible = rememberImeVisible()
+    fun closeSearch() {
+        searchOpen = false
+        onSearchQueryChange("")
+        keyboardController?.hide()
     }
-    LaunchedEffect(showSearchFab) {
-        setSearchFabVisibility(showSearchFab)
+    BackHandler(enabled = searchOpen && !imeVisible) { closeSearch() }
+    LaunchedEffect(searchOpen) {
+        if (searchOpen) {
+            kotlinx.coroutines.delay(100)
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
+    // The navbar hides only while typing: keyboard open + search open.
+    // Once the keyboard closes the bar floats above the pill instead.
+    LaunchedEffect(searchOpen, imeVisible) {
+        setBottomNavVisible(!(searchOpen && imeVisible))
     }
     LaunchedEffect(Unit) {
         setOnSearchFabClick {
-            coroutineScope.launch {
-                listState.animateScrollToItem(0)
-                kotlinx.coroutines.delay(100)
-                focusRequester.requestFocus()
-                keyboardController?.show()
-            }
+            if (searchOpen) closeSearch() else searchOpen = true
         }
     }
-    // Force re-sync when screen is revealed (e.g. from background or backstack).
     DisposableEffect(Unit) {
-        setSearchFabVisibility(showSearchFab)
-        onDispose { }
+        onDispose {
+            setOnSearchFabClick(null)
+            setBottomNavVisible(true)
+        }
     }
 
     val hasActions = historyList.isNotEmpty() || searchQuery.isNotEmpty()
@@ -383,9 +413,34 @@ fun HistoryScreenContent(
                                         contentDescription = "More options"
                                     )
                                 }
+                                // Neo-Brutalist only: paper fill, 12dp
+                                // corners, 2.5dp ink border, no blurred
+                                // shadow — the plain white card is gone.
+                                // Under the System style the default menu
+                                // (surfaceContainer, 4dp corners) stays.
                                 DropdownMenu(
                                     expanded = showOverflowMenu,
-                                    onDismissRequest = { showOverflowMenu = false }
+                                    onDismissRequest = { showOverflowMenu = false },
+                                    shape = if (isNeoBrutalist) {
+                                        RoundedCornerShape(12.dp)
+                                    } else {
+                                        RoundedCornerShape(4.dp)
+                                    },
+                                    containerColor = if (isNeoBrutalist) {
+                                        MaterialTheme.colorScheme.surface
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainer
+                                    },
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = if (isNeoBrutalist) 0.dp else 3.dp,
+                                    border = if (isNeoBrutalist) {
+                                        BorderStroke(
+                                            2.5.dp,
+                                            MaterialTheme.colorScheme.outline
+                                        )
+                                    } else {
+                                        null
+                                    }
                                 ) {
                                     DropdownMenuItem(
                                         text = { Text("Clear all history") },
@@ -424,27 +479,14 @@ fun HistoryScreenContent(
                 contentPadding = PaddingValues(bottom = if (isExpanded) 24.dp else 120.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Search bar integrated as an item in the list
-                item {
-                    MorphDropSearchBar(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        active = false,
-                        onActiveChange = { },
-                        placeholderText = "Search history...",
-                        focusRequester = focusRequester,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 8.dp, bottom = 12.dp)
-                    )
-                }
-
+                // No search bar up here any more: search lives in the
+                // bottom bar, opened from the button beside the navbar.
                 // Filter chips: All / PDF / Images / Excel
                 item {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        modifier = Modifier.padding(bottom = 4.dp)
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                     ) {
                         items(HistoryFilter.entries) { chipFilter ->
                             // Same chip as Home, so both screens match:
@@ -534,6 +576,53 @@ fun HistoryScreenContent(
                         }
                     }
                 }
+            }
+            // Bottom search bar (redesign): lemon-filled while open, so
+            // it reads as active. It docks 8dp above the keyboard while
+            // typing and floats 16dp above the pill once the keyboard
+            // closes (the pill is 64dp + 16dp margin = 80dp tall).
+            AnimatedVisibility(
+                visible = searchOpen,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = tween(
+                        durationMillis = 250,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeIn(
+                    animationSpec = tween(
+                        durationMillis = 250,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = tween(
+                        durationMillis = 250,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeOut(
+                    animationSpec = tween(
+                        durationMillis = 250,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            ) {
+                MorphDropSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    placeholderText = "Search history…",
+                    focusRequester = focusRequester,
+                    highlighted = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = if (imeVisible) 8.dp else 96.dp
+                        )
+                )
             }
         }
     }
