@@ -616,11 +616,11 @@ fun HomeScreenContent(
         val gridTopPadding by animateDpAsState(
             targetValue = when {
                 headerVisible -> headerHeightDp + 8.dp
-                // Scrolled, Neo-Brutalist: the slim bar takes the
-                // header's place. Under the System style there is no
-                // slim bar — the header simply hides, as before.
-                isNeoBrutalist -> slimBarHeightDp + 8.dp
-                else -> 8.dp
+                // Scrolled, either theme: the slim bar takes the
+                // header's place. The System theme gets the same bar
+                // (without the black rule) so the app name stays put
+                // while scrolling, like Neo-Brutalist.
+                else -> slimBarHeightDp + 8.dp
             },
             animationSpec = tween(
                 durationMillis = headerMotionMillis,
@@ -1061,74 +1061,75 @@ fun HomeScreenContent(
                     }
                 }
             }
-            // Scrolled state, Neo-Brutalist only: a slim bar with the
-            // name and the tagline inline beside it, plus the same
-            // black rule — the collapsed-header look History and
-            // Settings already have. Under the System style the header
-            // simply hides, as before.
-            if (isNeoBrutalist) {
-                AnimatedVisibility(
-                    visible = !headerVisible,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    enter = slideInVertically(
-                        initialOffsetY = { -it },
-                        animationSpec = tween(
-                            durationMillis = headerMotionMillis,
-                            easing = FastOutSlowInEasing
-                        )
-                    ) + fadeIn(
-                        animationSpec = tween(
-                            durationMillis = headerMotionMillis,
-                            easing = FastOutSlowInEasing
-                        )
-                    ),
-                    exit = slideOutVertically(
-                        targetOffsetY = { -it },
-                        animationSpec = tween(
-                            durationMillis = headerMotionMillis,
-                            easing = FastOutSlowInEasing
-                        )
-                    ) + fadeOut(
-                        animationSpec = tween(
-                            durationMillis = headerMotionMillis,
-                            easing = FastOutSlowInEasing
-                        )
+            // Scrolled state, both themes: a slim bar with the name and
+            // the tagline inline beside it — the collapsed-header look
+            // History and Settings already have. The black rule under it
+            // stays Neo-Brutalist only; under the System style the bar
+            // is borderless, as the header is.
+            AnimatedVisibility(
+                visible = !headerVisible,
+                modifier = Modifier.align(Alignment.TopCenter),
+                enter = slideInVertically(
+                    initialOffsetY = { -it },
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
                     )
+                ) + fadeIn(
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { -it },
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeOut(
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .onGloballyPositioned { slimBarHeightPx = it.size.height }
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.background)
-                            .onGloballyPositioned { slimBarHeightPx = it.size.height }
+                            .padding(
+                                top = innerPadding.calculateTopPadding() + 12.dp,
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 12.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    top = innerPadding.calculateTopPadding() + 12.dp,
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    bottom = 12.dp
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "MorphDrop",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Black,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Drop. Transform. Done.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = "MorphDrop",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Drop. Transform. Done.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    // Black rule under the bar, Neo-Brutalist only.
+                    if (isNeoBrutalist) {
                         HorizontalDivider(
                             thickness = 2.dp,
                             color = MaterialTheme.colorScheme.outline
