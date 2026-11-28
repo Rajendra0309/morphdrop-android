@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /**
  * Shared icon-disc header used by all state illustrations.
@@ -232,11 +234,18 @@ fun ErrorBanner(
     dismissLabel: String = "Dismiss",
     icon: ImageVector = Icons.Default.ErrorOutline,
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (isNeoBrutalist) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+                else Modifier
+            ),
+        shape = shape,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
