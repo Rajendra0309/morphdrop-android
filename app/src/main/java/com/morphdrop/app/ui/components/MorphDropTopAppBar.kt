@@ -159,6 +159,10 @@ fun MorphDropTopAppBar(
                             .size(40.dp)
                             .hardShadow(
                                 CircleShape,
+                                // 2dp, not the 4dp default: on a 40dp
+                                // circle the full offset reads as a black
+                                // blob, not a shadow.
+                                offset = 2.dp,
                                 color = MaterialTheme.brutalistShadowColor
                             )
                     ) {

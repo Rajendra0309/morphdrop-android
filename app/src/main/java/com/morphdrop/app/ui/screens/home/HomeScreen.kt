@@ -245,7 +245,8 @@ fun HomeScreen(
         },
         onDismissLastPdf = mainViewModel::clearLastOpenedPdf,
         setBottomNavVisible = mainViewModel::setBottomNavVisible,
-        setOnSearchFabClick = mainViewModel::setOnSearchFabClick,
+        searchRequests = mainViewModel.searchRequests.collectAsStateWithLifecycle().value,
+        setSearchOpen = mainViewModel::setSearchOpen,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onToggleFavorite = viewModel::onToggleFavorite,
         onNavigateToConfig = onNavigateToConfig,
@@ -330,7 +331,8 @@ fun HomeScreenContent(
     onOpenRoute: (String) -> Unit = {},
     onNavigate: (String) -> Unit,
     setBottomNavVisible: (Boolean) -> Unit = {},
-    setOnSearchFabClick: ((() -> Unit)?) -> Unit = {},
+    searchRequests: Int = 0,
+    setSearchOpen: (Boolean) -> Unit = {},
     gridColumns: Int = 2,
     hasNavigationRail: Boolean = false
 ) {
@@ -430,7 +432,22 @@ fun HomeScreenContent(
         keyboardController?.hide()
     }
     BackHandler(enabled = searchOpen && !imeVisible) { closeSearch() }
+    // The search button only bumps a counter in MainViewModel — it holds
+    // no callback. This screen watches the counter and toggles its own
+    // bar, so the tap works after any navigation (the old
+    // effect-registered callback went stale on Home and the button
+    // silently did nothing). lastSearchRequest starts at the current
+    // count, so entering the screen never toggles the bar by itself.
+    var lastSearchRequest by remember { mutableStateOf(searchRequests) }
+    LaunchedEffect(searchRequests) {
+        if (searchRequests != lastSearchRequest) {
+            lastSearchRequest = searchRequests
+            if (searchOpen) closeSearch() else searchOpen = true
+        }
+    }
     LaunchedEffect(searchOpen) {
+        // The button reads as active while this screen's bar is open.
+        setSearchOpen(searchOpen)
         if (searchOpen) {
             // Let the bar attach first, then focus it and raise the keyboard.
             kotlinx.coroutines.delay(100)
@@ -443,14 +460,9 @@ fun HomeScreenContent(
     LaunchedEffect(searchOpen, imeVisible) {
         setBottomNavVisible(!(searchOpen && imeVisible))
     }
-    LaunchedEffect(Unit) {
-        setOnSearchFabClick {
-            if (searchOpen) closeSearch() else searchOpen = true
-        }
-    }
     DisposableEffect(Unit) {
         onDispose {
-            setOnSearchFabClick(null)
+            setSearchOpen(false)
             setBottomNavVisible(true)
         }
     }
@@ -1009,6 +1021,32 @@ fun HomeScreenContent(
                                         )
                                     )
                             )
+                            // Fade at the left edge, the same effect: a
+                            // chip scrolled off the left edge fades out
+                            // instead of being sliced. Shown only once the
+                            // row has moved, so the first chip is never
+                            // dimmed at rest. A plain if, not
+                            // AnimatedVisibility: this Box sits inside a
+                            // Column, and the ColumnScope overload of
+                            // AnimatedVisibility is ambiguous there.
+                            if (chipsListState.firstVisibleItemIndex > 0 ||
+                                chipsListState.firstVisibleItemScrollOffset > 0
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .width(28.dp)
+                                        .height(40.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    MaterialTheme.colorScheme.background,
+                                                    Color.Transparent
+                                                )
+                                            )
+                                        )
+                                )
+                            }
                         }
                     }
                     // Black rule under the header, Neo-Brutalist only —

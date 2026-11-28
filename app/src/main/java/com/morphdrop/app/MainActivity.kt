@@ -627,7 +627,7 @@ class MainActivity : ComponentActivity() {
                     // lives at the bottom of those screens. Reset when
                     // leaving them so the tap action never lingers, and
                     // the navbar comes back if a screen hid it to type.
-                    val onSearchFabClick by viewModel.onSearchFabClick.collectAsState()
+                    val isSearchOpen by viewModel.isSearchOpen.collectAsState()
                     val isBottomNavVisible by viewModel.isBottomNavVisible.collectAsState()
                     LaunchedEffect(currentRoute) {
                         if (!isSearchable) {
@@ -691,8 +691,9 @@ class MainActivity : ComponentActivity() {
                                         currentRoute = currentRoute,
                                         onNavigate = onTopLevelNavigate,
                                         showSearchIcon = isSearchable,
+                                        isSearchActive = isSearchOpen,
                                         onSearchClick = {
-                                            onSearchFabClick?.invoke()
+                                            viewModel.requestSearch()
                                         }
                                     )
                                 }
@@ -714,8 +715,9 @@ class MainActivity : ComponentActivity() {
                                             currentRoute = currentRoute,
                                             onNavigate = onTopLevelNavigate,
                                             showSearchIcon = isSearchable,
+                                            isSearchActive = isSearchOpen,
                                             onSearchClick = {
-                                                onSearchFabClick?.invoke()
+                                                viewModel.requestSearch()
                                             },
                                             modifier = Modifier.align(Alignment.BottomCenter)
                                         )

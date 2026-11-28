@@ -65,6 +65,7 @@ fun MorphDropBottomNavigation(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
     showSearchIcon: Boolean = false,
+    isSearchActive: Boolean = false,
     onSearchClick: () -> Unit = {}
 ) {
     val items = listOf(
@@ -191,7 +192,11 @@ fun MorphDropBottomNavigation(
                 Surface(
                     onClick = onSearchClick,
                     shape = CircleShape,
-                    color = if (brutalist) MaterialTheme.colorScheme.surface
+                    // Active while a search bar is open: the same lemon
+                    // fill as the selected tab and the open bar, so the
+                    // button reads as switched on instead of idle.
+                    color = if (isSearchActive) MaterialTheme.colorScheme.primaryContainer
+                        else if (brutalist) MaterialTheme.colorScheme.surface
                         else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f),
                     tonalElevation = 0.dp,
                     shadowElevation = if (brutalist) 0.dp else 4.dp,
@@ -232,6 +237,7 @@ fun MorphDropNavigationRail(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
     showSearchIcon: Boolean = false,
+    isSearchActive: Boolean = false,
     onSearchClick: () -> Unit = {}
 ) {
     val items = listOf(
@@ -291,7 +297,10 @@ fun MorphDropNavigationRail(
                     Surface(
                         onClick = onSearchClick,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        // Active while a search bar is open: the same
+                        // lemon fill as the selected tab and the open bar.
+                        color = if (isSearchActive) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.secondaryContainer,
                         border = if (brutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
                         modifier = Modifier.size(56.dp)
                     ) {
