@@ -47,13 +47,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -74,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -96,6 +95,7 @@ import com.morphdrop.app.domain.model.ConversionType
 import com.morphdrop.app.domain.model.FileMetadata
 import com.morphdrop.app.domain.model.FileType
 import com.morphdrop.app.domain.model.MetadataEditParams
+import com.morphdrop.app.ui.components.BrutalistFilterChip
 import com.morphdrop.app.ui.components.ErrorBanner
 import com.morphdrop.app.ui.components.FormatChip
 import com.morphdrop.app.ui.components.brutalistShadowColor
@@ -622,10 +622,10 @@ fun ConversionConfigScreenContent(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.availableOutputFormats.forEach { format ->
                                 val isSelected = state.outputFormat == format
-                                FilterChip(
+                                BrutalistFilterChip(
                                     selected = isSelected,
                                     onClick = { onOutputFormatChanged(format) },
-                                    label = { Text(format.uppercase()) }
+                                    label = format.uppercase()
                                 )
                             }
                         }
@@ -648,15 +648,15 @@ fun ConversionConfigScreenContent(
                 if (state.conversionType?.id == "ocr_searchable_pdf") {
                     ConfigSection(title = "Text Language") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            BrutalistFilterChip(
                                 selected = state.ocrScript == "LATIN",
                                 onClick = { onOcrScriptChanged("LATIN") },
-                                label = { Text("Latin (English)") }
+                                label = "Latin (English)"
                             )
-                            FilterChip(
+                            BrutalistFilterChip(
                                 selected = state.ocrScript == "DEVANAGARI",
                                 onClick = { onOcrScriptChanged("DEVANAGARI") },
-                                label = { Text("Devanagari (Hindi)") }
+                                label = "Devanagari (Hindi)"
                             )
                         }
                         Text(
@@ -768,10 +768,10 @@ fun ConversionConfigScreenContent(
                             sizePresets.chunked(2).forEach { rowPresets ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     rowPresets.forEach { (id, label) ->
-                                        FilterChip(
+                                        BrutalistFilterChip(
                                             selected = state.compressionPreset == id,
                                             onClick = { onCompressionPresetSelected(id) },
-                                            label = { Text(label) }
+                                            label = label
                                         )
                                     }
                                 }
@@ -806,13 +806,12 @@ fun ConversionConfigScreenContent(
 
                 // Advanced Settings ExpandableCard for Image Tools
                 if (isImageConversion) {
-                    OutlinedButton(
+                    MorphButton(
+                        text = if (showAdvancedSettings) "Hide Advanced Settings" else "Show Advanced Settings",
                         onClick = { showAdvancedSettings = !showAdvancedSettings },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Text(if (showAdvancedSettings) "Hide Advanced Settings" else "Show Advanced Settings")
-                    }
+                        variant = MorphButtonVariant.Secondary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     AnimatedVisibility(visible = showAdvancedSettings) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -884,12 +883,11 @@ fun ConversionConfigScreenContent(
                                     "Low" to "Low"
                                 )
                                 pdfPresets.forEach { (id, label) ->
-                                    FilterChip(
+                                    BrutalistFilterChip(
                                         selected = state.compressionPreset == id,
                                         onClick = { onPdfCompressionPresetSelected(id) },
-                                        label = { Text(label) },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(12.dp)
+                                        label = label,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
@@ -1350,10 +1348,10 @@ private fun ResizeOptionsContent(
     val resizeOptions = listOf("Original", "50%", "25%", "Custom")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         resizeOptions.forEach { option ->
-            FilterChip(
+            BrutalistFilterChip(
                 selected = state.resizeOption == option,
                 onClick = { onResizeOptionSelected(option) },
-                label = { Text(option) }
+                label = option
             )
         }
     }
@@ -1460,11 +1458,20 @@ private fun ArchivePreviewView(
     error: String?
 ) {
     ConfigSection(title = "Contents") {
+        // The section card is the shell under Neo-Brutalist: this inner
+        // card goes transparent (and unpadded) there so the border and
+        // shadow appear exactly once. Under System it is the original card.
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(
+                containerColor = if (isNeoBrutalist) Color.Transparent
+                else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(if (isNeoBrutalist) 0.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 when {
                     isLoading -> {
                         Row(
@@ -1541,11 +1548,19 @@ private fun SecurityCockpit(
     onAllowEditingChange: (Boolean) -> Unit
 ) {
     ConfigSection(title = "Security Cockpit") {
+        // Transparent inner card under Neo-Brutalist — the section card
+        // is the shell (see ArchivePreviewView).
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(
+                containerColor = if (isNeoBrutalist) Color.Transparent
+                else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                modifier = Modifier.padding(if (isNeoBrutalist) 0.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 var passwordVisible by remember { mutableStateOf(false) }
                 OutlinedTextField(
                     value = password,
@@ -1626,11 +1641,19 @@ private fun UnlockCockpit(
     onPasswordChange: (String) -> Unit
 ) {
     ConfigSection(title = "Unlock Settings") {
+        // Transparent inner card under Neo-Brutalist — the section card
+        // is the shell (see ArchivePreviewView).
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(
+                containerColor = if (isNeoBrutalist) Color.Transparent
+                else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                modifier = Modifier.padding(if (isNeoBrutalist) 0.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 var passwordVisible by remember { mutableStateOf(false) }
                 OutlinedTextField(
                     value = password,
@@ -1734,7 +1757,17 @@ private fun ExcelPreviewCard(
                 shape = RoundedCornerShape(18.dp),
                 color = scheme.secondaryContainer,
                 contentColor = scheme.onSecondaryContainer,
-                modifier = Modifier.size(72.dp)
+                border = if (isNeoBrutalist) BorderStroke(2.dp, scheme.outline) else null,
+                modifier = Modifier
+                    .size(72.dp)
+                    .then(
+                        if (isNeoBrutalist) {
+                            Modifier.hardShadow(
+                                RoundedCornerShape(18.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            )
+                        } else Modifier
+                    )
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1759,7 +1792,8 @@ private fun ExcelPreviewCard(
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = scheme.primaryContainer,
-                contentColor = scheme.onPrimaryContainer
+                contentColor = scheme.onPrimaryContainer,
+                border = if (isNeoBrutalist) BorderStroke(1.5.dp, scheme.outline) else null
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
