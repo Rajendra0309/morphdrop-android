@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -31,20 +32,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.morphdrop.app.ui.theme.BrutalistRoseDark
+import com.morphdrop.app.ui.theme.BrutalistRoseLight
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.utils.rememberHapticHelper
 
 /**
  * The one button component. Variants: Primary (filled, 56dp), Secondary
- * (outlined, 48dp), Ghost (text-like, 48dp). Role.Button semantics,
- * haptic feedback on tap, and a quiet disabled state (flat surface
- * tones — never a gradient). Neo-Brutalist only: 12dp corners, hard
- * offset shadow, Secondary on a surface fill with a 2.5dp ink border.
- * Under the System style the shape is 16dp, there is no hard shadow,
- * and Secondary is the original transparent outline button.
+ * (outlined, 48dp), Ghost (text-like, 48dp), Destructive (rose fill for
+ * Cancel/Delete — ink border under Neo-Brutalist, error-container fill
+ * under the System style). Role.Button semantics, haptic feedback on
+ * tap, and a quiet disabled state (flat surface tones — never a
+ * gradient). Neo-Brutalist only: 12dp corners, hard offset shadow,
+ * Secondary on a surface fill with a 2.5dp ink border. Under the System
+ * style the shape is 16dp, there is no hard shadow, and Secondary is
+ * the original transparent outline button.
  */
-enum class MorphButtonVariant { Primary, Secondary, Ghost }
+enum class MorphButtonVariant { Primary, Secondary, Ghost, Destructive }
 
 @Composable
 fun MorphButton(
@@ -89,10 +94,29 @@ fun MorphButton(
             contentColor = if (enabled) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.38f)
             border = null
         }
+        MorphButtonVariant.Destructive -> {
+            // Rose fill, ink border — the Cancel/Delete action. The rose
+            // flips to its darker inverted version in dark theme, and the
+            // label stays the surface color so it reads on both.
+            if (brutalist) {
+                val dark = scheme.surface.luminance() < 0.5f
+                containerColor = if (enabled) {
+                    if (dark) BrutalistRoseDark else BrutalistRoseLight
+                } else {
+                    scheme.surfaceVariant
+                }
+                contentColor = if (enabled) scheme.onSurface else scheme.onSurfaceVariant
+                border = BorderStroke(2.5.dp, if (enabled) scheme.outline else scheme.outlineVariant)
+            } else {
+                containerColor = if (enabled) scheme.errorContainer else scheme.surfaceVariant
+                contentColor = if (enabled) scheme.onErrorContainer else scheme.onSurfaceVariant
+                border = null
+            }
+        }
     }
 
-    // Hard offset shadow on the filled and outlined variants, Neo-Brutalist
-    // only; the ghost variant and the disabled state stay flat.
+    // Hard offset shadow on the filled, outlined and destructive variants,
+    // Neo-Brutalist only; the ghost variant and the disabled state stay flat.
     val shadowModifier = if (brutalist && enabled && variant != MorphButtonVariant.Ghost) {
         Modifier.hardShadow(shape, color = shadowColor)
     } else {
@@ -148,6 +172,7 @@ private fun MorphButtonLightPreview() {
         ) {
             MorphButton(text = "Convert", onClick = {}, modifier = Modifier.fillMaxWidth(), leadingIcon = Icons.Default.Check)
             MorphButton(text = "Share", onClick = {}, variant = MorphButtonVariant.Secondary, modifier = Modifier.fillMaxWidth())
+            MorphButton(text = "Cancel", onClick = {}, variant = MorphButtonVariant.Destructive, modifier = Modifier.fillMaxWidth())
             MorphButton(text = "Back to home", onClick = {}, variant = MorphButtonVariant.Ghost, modifier = Modifier.fillMaxWidth())
             MorphButton(text = "Disabled", onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth())
         }
