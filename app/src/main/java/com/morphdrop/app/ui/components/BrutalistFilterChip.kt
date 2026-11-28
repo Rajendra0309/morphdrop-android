@@ -14,13 +14,12 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /**
  * Home filter chip in the neo-brutalist skin: pill shape, 2dp ink
- * border, paper fill, 1.5dp hard offset shadow; selected = ink fill
- * with a paper label, bold throughout. The shadow and border are
- * deliberately lighter than the cards' (4dp/2.5dp) — a full-strength
- * slab under a small pill reads as a heavy black block. The
- * Audio/Archives chips keep a lemon tint while unselected — they are
- * the newest categories. Selection behaviour and semantics are the M3
- * FilterChip's, unchanged.
+ * border, paper fill; selected = ink fill with a paper label, bold
+ * throughout. There is NO shadow under the chip — the hard offset
+ * shadow read as a black slab behind the pill, so the border alone
+ * carries the brutalist look. The Audio/Archives chips keep a lemon
+ * tint while unselected — they are the newest categories. Selection
+ * behaviour and semantics are the M3 FilterChip's, unchanged.
  *
  * Neo-Brutalist only: under the System style this is a plain M3
  * FilterChip (default colors, border and label weight) — the
@@ -50,15 +49,7 @@ fun BrutalistFilterChip(
             )
         },
         leadingIcon = leadingIcon,
-        modifier = if (brutalist) {
-            modifier.hardShadow(
-                shape = shape,
-                offset = 1.5.dp,
-                color = MaterialTheme.brutalistShadowColor
-            )
-        } else {
-            modifier
-        },
+        modifier = modifier,
         shape = shape,
         colors = if (brutalist) {
             FilterChipDefaults.filterChipColors(

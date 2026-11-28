@@ -58,7 +58,6 @@ fun ConversionCard(
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isCompact: Boolean = false,
-    descriptionPrefix: String = ""
 ) {
     val (badgeContainer, badgeContent) = conversionType.inputType.chipColors()
     val interactionSource = remember { MutableInteractionSource() }
@@ -158,8 +157,10 @@ fun ConversionCard(
                 }
             }
 
-            // Title & Description — fixed 2-line slots so every card in the grid
-            // is exactly the same height no matter how long the text is.
+            // Title only — no description text. The cards stay minimal
+            // (icon + name + format pills) so the grid holds more tools
+            // and scans faster; the description still reaches screen
+            // readers through the card's content description above.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = conversionType.name,
@@ -170,17 +171,6 @@ fun ConversionCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-
-                if (!isCompact) {
-                    Text(
-                        text = descriptionPrefix + conversionType.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        minLines = 2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
 
             // Signature morph pill: PNG → PDF
