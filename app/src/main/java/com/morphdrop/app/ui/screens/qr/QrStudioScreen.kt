@@ -80,6 +80,10 @@ import com.morphdrop.app.ui.components.MorphDropTopAppBar
 import com.morphdrop.app.ui.components.PrimaryButton
 import com.morphdrop.app.ui.components.SectionHeader
 import com.morphdrop.app.util.FileHelper
+import androidx.compose.foundation.BorderStroke
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -322,9 +326,20 @@ private fun QrCreateTab(state: QrStudioUiState, viewModel: QrStudioViewModel) {
         val generated = state.generatedBitmap
         if (generated != null) {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(24.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -523,9 +538,20 @@ private fun QrScanTab(state: QrStudioUiState, viewModel: QrStudioViewModel) {
                         )
                 }
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isNeoBrutalist) Modifier.hardShadow(
+                                RoundedCornerShape(24.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
+                        ),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                         else MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -572,9 +598,20 @@ private fun QrScanTab(state: QrStudioUiState, viewModel: QrStudioViewModel) {
             }
         } else {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(24.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -626,9 +663,20 @@ private fun QrScanTab(state: QrStudioUiState, viewModel: QrStudioViewModel) {
         val scanned = state.scannedCode
         if (scanned != null) {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(24.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

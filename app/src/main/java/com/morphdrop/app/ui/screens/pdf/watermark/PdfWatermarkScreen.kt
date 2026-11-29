@@ -106,6 +106,9 @@ import com.morphdrop.app.ui.screens.result.ResultScreenContent
 import com.morphdrop.app.ui.screens.result.ResultUiState
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.util.FileHelper
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -298,9 +301,20 @@ fun PdfWatermarkContent(
             }
 
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(24.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column {
                     Box(
@@ -428,9 +442,20 @@ fun PdfWatermarkContent(
             }
 
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(20.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(

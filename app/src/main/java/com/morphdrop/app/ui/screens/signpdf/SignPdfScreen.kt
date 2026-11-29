@@ -67,6 +67,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.morphdrop.app.domain.usecase.conversion.SignPdfUseCase
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -264,7 +268,15 @@ fun SignPdfScreen(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color.White,
-                    modifier = Modifier.fillMaxWidth()
+                    border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isNeoBrutalist) Modifier.hardShadow(
+                                RoundedCornerShape(12.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
+                        )
                 ) {
                     Image(
                         bitmap = state.signatureBitmap!!.asImageBitmap(),

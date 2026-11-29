@@ -93,7 +93,10 @@ import coil.request.ImageRequest
 import com.morphdrop.app.domain.model.OcrScript
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
 import com.morphdrop.app.ui.components.PrimaryButton
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -367,11 +370,19 @@ fun BatchOcrScreenContent(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .then(
+                            if (isNeoBrutalist) Modifier.hardShadow(
+                                RoundedCornerShape(20.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
+                        ),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
+                        containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                         else MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
                 ) {
                     Column(
                         modifier = Modifier
@@ -429,10 +440,18 @@ fun BatchOcrScreenContent(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f)
+                            .then(
+                                if (isNeoBrutalist) Modifier.hardShadow(
+                                    RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.brutalistShadowColor
+                                ) else Modifier
+                            ),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        )
+                            containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                           else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        ),
+                        border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
                     ) {
                         Column(
                             modifier = Modifier
@@ -459,11 +478,19 @@ fun BatchOcrScreenContent(
                                 Card(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(4.dp),
+                                        .padding(4.dp)
+                                        .then(
+                                            if (isNeoBrutalist) Modifier.hardShadow(
+                                                RoundedCornerShape(12.dp),
+                                                color = MaterialTheme.brutalistShadowColor
+                                            ) else Modifier
+                                        ),
                                     colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.surface
                                     ),
-                                    border = if (!item.isSuccess) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    border = if (!item.isSuccess) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
+                                             else if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                                             else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
                                     Column(
                                         modifier = Modifier

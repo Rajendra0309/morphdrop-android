@@ -2,10 +2,15 @@ package com.morphdrop.app.ui.screens.pdf
 
 import android.content.res.Configuration
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.tooling.preview.Preview
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +53,13 @@ fun AnnotationBottomBar(
     var showSettingsForTool by remember { mutableStateOf<AnnotationTool?>(null) }
     var showFullPalette by remember { mutableStateOf(false) }
 
+    // Neo-Brutalist only: the palette, settings bubble and pill toolbar
+    // are paper surfaces with a 2.5dp ink border and a hard shadow, and
+    // the selected tool / colour gets an ink border — the blurred
+    // elevations and bare primaryContainer discs are gone. Under the
+    // System style everything stays as it was.
+    val neo = isNeoBrutalist
+
     val colors = listOf(
         "Pink" to Color(0xFFF48FB1), "Rose" to Color(0xFFF06292), "Crimson" to Color(0xFFE91E63),
         "Maroon" to Color(0xFFC2185B), "Rust" to Color(0xFFBF360C),
@@ -89,11 +101,20 @@ fun AnnotationBottomBar(
                 exit = shrinkVertically() + fadeOut()
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                    color = if (neo) MaterialTheme.colorScheme.surface
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
                     shape = RoundedCornerShape(28.dp),
-                    tonalElevation = 8.dp,
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    tonalElevation = if (neo) 0.dp else 8.dp,
+                    shadowElevation = if (neo) 0.dp else 8.dp,
+                    border = if (neo) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .then(
+                            if (neo) Modifier.hardShadow(
+                                RoundedCornerShape(28.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
+                        )
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
@@ -134,10 +155,18 @@ fun AnnotationBottomBar(
                 exit = scaleOut(transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)) + fadeOut()
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                    color = if (neo) MaterialTheme.colorScheme.surface
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
                     shape = RoundedCornerShape(28.dp),
-                    tonalElevation = 6.dp,
-                    shadowElevation = 8.dp
+                    tonalElevation = if (neo) 0.dp else 6.dp,
+                    shadowElevation = if (neo) 0.dp else 8.dp,
+                    border = if (neo) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
+                    modifier = Modifier.then(
+                        if (neo) Modifier.hardShadow(
+                            RoundedCornerShape(28.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    )
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp).widthIn(min = 260.dp, max = 320.dp),
@@ -238,10 +267,18 @@ fun AnnotationBottomBar(
 
             // Main Pill Toolbar
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
+                color = if (neo) MaterialTheme.colorScheme.surface
+                        else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
                 shape = CircleShape,
-                tonalElevation = 4.dp,
-                shadowElevation = 8.dp
+                tonalElevation = if (neo) 0.dp else 4.dp,
+                shadowElevation = if (neo) 0.dp else 8.dp,
+                border = if (neo) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
+                modifier = Modifier.then(
+                    if (neo) Modifier.hardShadow(
+                        CircleShape,
+                        color = MaterialTheme.brutalistShadowColor
+                    ) else Modifier
+                )
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -323,9 +360,15 @@ private fun ToolButton(
         enabled = enabled,
         modifier = Modifier
             .background(
-                if (isSelected && enabled) MaterialTheme.colorScheme.primaryContainer 
-                else Color.Transparent, 
+                if (isSelected && enabled) MaterialTheme.colorScheme.primaryContainer
+                else Color.Transparent,
                 CircleShape
+            )
+            .then(
+                if (isNeoBrutalist && isSelected && enabled) Modifier.border(
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    CircleShape
+                ) else Modifier
             )
     ) {
         Icon(
@@ -360,6 +403,12 @@ private fun ColorDot(
             .size(48.dp)
             .clip(CircleShape)
             .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .then(
+                if (isNeoBrutalist && isSelected) Modifier.border(
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    CircleShape
+                ) else Modifier
+            )
             .semantics { contentDescription = description }
             .clickable(onClickLabel = clickLabel) { onClick() },
         contentAlignment = Alignment.Center

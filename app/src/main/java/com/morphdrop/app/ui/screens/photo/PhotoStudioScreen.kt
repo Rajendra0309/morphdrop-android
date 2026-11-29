@@ -38,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -76,6 +77,10 @@ import com.morphdrop.app.ui.screens.result.OutputFileItem
 import com.morphdrop.app.ui.screens.result.ResultScreenContent
 import com.morphdrop.app.ui.screens.result.ResultUiState
 import com.morphdrop.app.util.FileHelper
+import androidx.compose.foundation.BorderStroke
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -239,8 +244,21 @@ private fun PhotoStudioContent(
             )
         },
         bottomBar = {
-            Surface(shadowElevation = 6.dp, color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            // Neo-Brutalist only: the bottom bar carries the 2dp ink
+            // rule on top, like the top bar. Under the System style
+            // it keeps its soft elevation.
+            Column {
+                if (isNeoBrutalist) {
+                    HorizontalDivider(
+                        thickness = 2.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+                Surface(
+                    shadowElevation = if (isNeoBrutalist) 0.dp else 6.dp,
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     if (state.targetWidth > 0 && state.targetHeight > 0) {
                         Text(
                             text = "Output: ${state.targetWidth} × ${state.targetHeight} px · JPG" +
@@ -257,6 +275,7 @@ private fun PhotoStudioContent(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+            }
             }
         }
     ) { innerPadding ->
@@ -312,9 +331,20 @@ private fun PhotoStudioContent(
 
             // Preview / picker card
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(24.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     val preview = state.previewBitmap
