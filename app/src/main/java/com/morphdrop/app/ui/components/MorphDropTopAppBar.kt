@@ -145,9 +145,14 @@ fun MorphDropTopAppBar(
         navigationIcon = {
             if (showBackArrow) {
                 // Neo-Brutalist only: the back arrow sits in a paper
-                // circle with a 2.5dp ink border and a hard offset
-                // shadow — the plain M3 arrow is gone. Under the System
-                // style it stays the plain IconButton.
+                // circle with a 2.5dp ink border — the plain M3 arrow
+                // is gone. No hard shadow here: on a 40dp circle the
+                // offset shadow reads as a black blob, not a shadow
+                // (the 4dp offset did, and the 2dp cut still did on
+                // device). The border alone carries the style at this
+                // size; the shadow stays on the large cards and
+                // buttons, where it reads as an edge. Under the
+                // System style it stays the plain IconButton.
                 if (isNeoBrutalist) {
                     Surface(
                         onClick = onBackClick,
@@ -157,14 +162,6 @@ fun MorphDropTopAppBar(
                         modifier = Modifier
                             .padding(start = 8.dp)
                             .size(40.dp)
-                            .hardShadow(
-                                CircleShape,
-                                // 2dp, not the 4dp default: on a 40dp
-                                // circle the full offset reads as a black
-                                // blob, not a shadow.
-                                offset = 2.dp,
-                                color = MaterialTheme.brutalistShadowColor
-                            )
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(

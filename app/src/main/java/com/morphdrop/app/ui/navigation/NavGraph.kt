@@ -32,6 +32,7 @@ import com.morphdrop.app.ui.screens.pdf.pagenumbers.PdfPageNumbersScreen
 import com.morphdrop.app.ui.screens.pdf.compress.PdfCompressScreen
 import com.morphdrop.app.ui.screens.pdf.rotate.PdfRotateScreen
 
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,6 +62,11 @@ fun NavGraph(
         }
     }
 
+    // Shared-element transitions (History row → History Detail) run
+    // through this scope; those two destinations receive it plus their
+    // AnimatedVisibilityScope below. Every other destination is
+    // untouched — they simply never use the scope.
+    SharedTransitionLayout {
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -176,7 +182,9 @@ fun NavGraph(
                     )
                 },
                 mainViewModel = mainViewModel,
-                isExpanded = isExpanded
+                isExpanded = isExpanded,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -188,7 +196,9 @@ fun NavGraph(
                 onNavigateBack = navigateUpOrFinish,
                 onConvertAgain = { typeId, uriArg ->
                     navController.navigate(Screen.ConversionConfig.createRoute(typeId, uri = uriArg))
-                }
+                },
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -440,5 +450,6 @@ fun NavGraph(
                 onNavigateBack = navigateUpOrFinish
             )
         }
+    }
     }
 }

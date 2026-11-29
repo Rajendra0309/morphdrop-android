@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -103,6 +106,8 @@ import com.morphdrop.app.ui.components.BrutalistFilterChip
 import com.morphdrop.app.ui.components.EmptyState
 import com.morphdrop.app.ui.components.MorphDropSearchBar
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.util.rememberImeVisible
@@ -118,7 +123,13 @@ fun HistoryScreen(
     mainViewModel: MainViewModel,
     isExpanded: Boolean = false,
     /** Navigates to a Conversion Config screen pre-loaded with the sample file. */
-    onTrySampleConvert: (String) -> Unit = {}
+    onTrySampleConvert: (String) -> Unit = {},
+    // Shared-element entry into History Detail: the row card and the
+    // detail's header card share one bounds key. Null in previews and
+    // anywhere the NavGraph does not pass the scopes — the screens
+    // simply render without the transition.
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val historyList by viewModel.historyList.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -159,7 +170,9 @@ fun HistoryScreen(
         setBottomNavVisible = mainViewModel::setBottomNavVisible,
         searchRequests = mainViewModel.searchRequests.collectAsStateWithLifecycle().value,
         setSearchOpen = mainViewModel::setSearchOpen,
-        isExpanded = isExpanded
+        isExpanded = isExpanded,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
     )
 }
 
@@ -226,7 +239,9 @@ fun HistoryScreenContent(
     setBottomNavVisible: (Boolean) -> Unit = {},
     searchRequests: Int = 0,
     setSearchOpen: (Boolean) -> Unit = {},
-    isExpanded: Boolean = false
+    isExpanded: Boolean = false,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -564,6 +579,8 @@ fun HistoryScreenContent(
                                 },
                                 onLongClick = { onToggleSelection(item.id) },
                                 onTogglePin = { onTogglePin(item) },
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
                                 onDelete = {
                                     onDeleteItem(item)
                                     snackbarJob?.cancel()
@@ -672,7 +689,9 @@ private fun LazyItemScope.SwipeableHistoryItem(
     onLongClick: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val currentOnDelete by rememberUpdatedState(onDelete)
     val density = LocalDensity.current
@@ -710,7 +729,9 @@ private fun LazyItemScope.SwipeableHistoryItem(
             onClick = onClick,
             onLongClick = onLongClick,
             onTogglePin = onTogglePin,
-            modifier = modifier.animateItem()
+            modifier = modifier.animateItem(),
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope
         )
     } else {
         SwipeToDismissBox(
@@ -746,7 +767,9 @@ private fun LazyItemScope.SwipeableHistoryItem(
                 onClick = onClick,
                 onLongClick = onLongClick,
                 onTogglePin = onTogglePin,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
             )
         }
     }
@@ -759,7 +782,9 @@ private fun HistoryItemCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onTogglePin: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val relativeTime = remember(item.timestamp) {
         TimeUtils.formatRelativeTime(item.timestamp)
@@ -775,18 +800,41 @@ private fun HistoryItemCard(
     }
     val itemIcon = matchedType?.icon ?: Icons.Default.Description
 
+    // Neo-Brutalist only: paper card, 2.5dp ink border, hard shadow —
+    // the flat surfaceContainerLow card is gone. Under the System style
+    // the card stays exactly as it was. Pinned rows get a lemon edge: a
+    // 6dp lemon strip down the card's left side (primaryContainer is
+    // the lemon pastel under Neo-Brutalist). The shared-bounds key is
+    // the row's id, so the card morphs into the detail header.
+    val neo = isNeoBrutalist
+    val shape = RoundedCornerShape(16.dp)
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "history-${item.id}"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     OutlinedCard(
         modifier = modifier
             .fillMaxWidth()
+            .then(sharedModifier)
+            .then(
+                if (neo) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+                else Modifier
+            )
             .combinedClickable(
                 role = Role.Button,
                 onClickLabel = "View conversion details",
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = shape,
         colors = CardDefaults.outlinedCardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            else if (neo) MaterialTheme.colorScheme.surface
             else MaterialTheme.colorScheme.surfaceContainerLow
         ),
         border = if (selected) {
@@ -794,15 +842,29 @@ private fun HistoryItemCard(
                 2.dp,
                 MaterialTheme.colorScheme.primary
             )
+        } else if (neo) {
+            androidx.compose.foundation.BorderStroke(
+                2.5.dp,
+                MaterialTheme.colorScheme.outline
+            )
         } else {
             CardDefaults.outlinedCardBorder()
         }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            if (neo && item.isPinned) {
+                Box(
+                    modifier = Modifier
+                        .width(6.dp)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(16.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -905,6 +967,7 @@ private fun HistoryItemCard(
                     modifier = Modifier.size(18.dp)
                 )
             }
+            }
         }
     }
 }
@@ -915,6 +978,9 @@ private fun HistoryStatusChip(success: Boolean) {
         shape = CircleShape,
         color = if (success) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.errorContainer,
+        border = if (isNeoBrutalist) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+        } else null,
         contentColor = if (success) MaterialTheme.colorScheme.onPrimaryContainer
                        else MaterialTheme.colorScheme.onErrorContainer
     ) {
