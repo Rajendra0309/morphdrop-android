@@ -7,6 +7,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,8 +44,13 @@ import coil.compose.SubcomposeAsyncImage
 import com.morphdrop.app.R
 import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ThemeMode
+import com.morphdrop.app.ui.components.MorphButton
+import com.morphdrop.app.ui.components.MorphButtonVariant
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @Composable
 fun SettingsScreen(
@@ -120,6 +126,15 @@ fun SettingsScreenContent(
     // Privacy Policy Dialog
     if (showPrivacyDialog) {
         AlertDialog(
+            modifier = Modifier.then(
+                if (isNeoBrutalist) Modifier.border(
+                    BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    RoundedCornerShape(24.dp)
+                ) else Modifier
+            ),
+            shape = if (isNeoBrutalist) RoundedCornerShape(24.dp) else RoundedCornerShape(28.dp),
+            containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                             else MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showPrivacyDialog = false },
             icon = {
                 Box(
@@ -174,9 +189,18 @@ fun SettingsScreenContent(
             text = {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
+                    color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                             else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isNeoBrutalist) Modifier.hardShadow(
+                                RoundedCornerShape(20.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
+                        )
                 ) {
                     Column(
                         modifier = Modifier
@@ -217,13 +241,10 @@ fun SettingsScreenContent(
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = { showPrivacyDialog = false },
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
-                ) {
-                    Text("Understood", fontWeight = FontWeight.Bold)
-                }
+                MorphButton(
+                    text = "Understood",
+                    onClick = { showPrivacyDialog = false }
+                )
             }
         )
     }
@@ -231,6 +252,15 @@ fun SettingsScreenContent(
     // About MorphDrop Dialog
     if (showAboutDialog) {
         AlertDialog(
+            modifier = Modifier.then(
+                if (isNeoBrutalist) Modifier.border(
+                    BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    RoundedCornerShape(24.dp)
+                ) else Modifier
+            ),
+            shape = if (isNeoBrutalist) RoundedCornerShape(24.dp) else RoundedCornerShape(28.dp),
+            containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                             else MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showAboutDialog = false },
             icon = {
                 Image(
@@ -251,7 +281,8 @@ fun SettingsScreenContent(
                     Spacer(modifier = Modifier.height(2.dp))
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = if (isNeoBrutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null
                     ) {
                         Text(
                             text = "${state.appVersion} • Build ${state.buildNumber}",
@@ -280,9 +311,18 @@ fun SettingsScreenContent(
                     // Developer & License Card (Matching M3 Surface Card design)
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth()
+                        color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                                 else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (isNeoBrutalist) Modifier.hardShadow(
+                                    RoundedCornerShape(20.dp),
+                                    color = MaterialTheme.brutalistShadowColor
+                                ) else Modifier
+                            )
                     ) {
                         Column(
                             modifier = Modifier
@@ -445,31 +485,21 @@ fun SettingsScreenContent(
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = { showAboutDialog = false },
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
-                ) {
-                    Text("Close", fontWeight = FontWeight.Bold)
-                }
+                MorphButton(
+                    text = "Close",
+                    onClick = { showAboutDialog = false }
+                )
             },
             dismissButton = {
-                FilledTonalButton(
+                MorphButton(
+                    text = "GitHub",
                     onClick = {
                         onStarGithub()
                         showAboutDialog = false
                     },
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("GitHub", fontWeight = FontWeight.Bold)
-                }
+                    variant = MorphButtonVariant.Secondary,
+                    leadingIcon = Icons.Default.Star
+                )
             }
         )
     }
@@ -477,6 +507,15 @@ fun SettingsScreenContent(
     // Clear Cache Dialog
     if (showClearCacheDialog) {
         AlertDialog(
+            modifier = Modifier.then(
+                if (isNeoBrutalist) Modifier.border(
+                    BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    RoundedCornerShape(24.dp)
+                ) else Modifier
+            ),
+            shape = if (isNeoBrutalist) RoundedCornerShape(24.dp) else RoundedCornerShape(28.dp),
+            containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                             else MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showClearCacheDialog = false },
             icon = {
                 Icon(
@@ -492,15 +531,13 @@ fun SettingsScreenContent(
                 )
             },
             confirmButton = {
-                Button(
+                MorphButton(
+                    text = "Clear Cache",
                     onClick = {
                         onClearCache()
                         showClearCacheDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Text("Clear Cache", fontWeight = FontWeight.Bold)
-                }
+                    }
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showClearCacheDialog = false }) {
@@ -513,6 +550,15 @@ fun SettingsScreenContent(
     // Edit Output Folder Dialog
     if (showEditFolderDialog) {
         AlertDialog(
+            modifier = Modifier.then(
+                if (isNeoBrutalist) Modifier.border(
+                    BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    RoundedCornerShape(24.dp)
+                ) else Modifier
+            ),
+            shape = if (isNeoBrutalist) RoundedCornerShape(24.dp) else RoundedCornerShape(28.dp),
+            containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                             else MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showEditFolderDialog = false },
             icon = {
                 Icon(
@@ -539,12 +585,13 @@ fun SettingsScreenContent(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    onOutputFolderChange(tempFolderName)
-                    showEditFolderDialog = false
-                }) {
-                    Text("Save", fontWeight = FontWeight.Bold)
-                }
+                MorphButton(
+                    text = "Save",
+                    onClick = {
+                        onOutputFolderChange(tempFolderName)
+                        showEditFolderDialog = false
+                    }
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showEditFolderDialog = false }) {
@@ -591,8 +638,19 @@ fun SettingsScreenContent(
             // App Brand Hero Header Card (With official MorphDrop app logo)
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth()
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(24.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    )
             ) {
                 Column(
                     modifier = Modifier
@@ -621,7 +679,8 @@ fun SettingsScreenContent(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = if (isNeoBrutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null
                     ) {
                         Text(
                             text = "${state.appVersion} • Build ${state.buildNumber}",
@@ -780,7 +839,8 @@ fun SettingsScreenContent(
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = if (isCacheClean) MaterialTheme.colorScheme.surfaceContainerHighest
-                                   else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                                   else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                            border = if (isNeoBrutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null
                         ) {
                             Text(
                                 text = if (isCacheClean) "0.0 MB" else state.cacheSizeFormatted,
@@ -924,14 +984,23 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
         Card(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
-                containerColor = if (isDark) MaterialTheme.colorScheme.surfaceContainer
-                               else MaterialTheme.colorScheme.surfaceContainerLow
+                containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                 else if (isDark) MaterialTheme.colorScheme.surfaceContainer
+                                 else MaterialTheme.colorScheme.surfaceContainerLow
             ),
-            border = BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.40f)
-            ),
-            modifier = Modifier.fillMaxWidth()
+            border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
+                     else BorderStroke(
+                         width = 1.dp,
+                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.40f)
+                     ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isNeoBrutalist) Modifier.hardShadow(
+                        RoundedCornerShape(24.dp),
+                        color = MaterialTheme.brutalistShadowColor
+                    ) else Modifier
+                )
         ) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                 content()
@@ -950,7 +1019,13 @@ private fun ThemedIconContainer(
         modifier = Modifier
             .size(42.dp)
             .clip(RoundedCornerShape(13.dp))
-            .background(containerColor),
+            .background(containerColor)
+            .then(
+                if (isNeoBrutalist) Modifier.border(
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    RoundedCornerShape(13.dp)
+                ) else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -1014,12 +1089,20 @@ private fun SegmentedThemeSelector(
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Surface(
         shape = CircleShape,
-        color = if (isDark) MaterialTheme.colorScheme.surfaceContainerLowest
+        color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+               else if (isDark) MaterialTheme.colorScheme.surfaceContainerLowest
                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)),
+        border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                 else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)),
         modifier = Modifier
             .fillMaxWidth()
             .height(46.dp)
+            .then(
+                if (isNeoBrutalist) Modifier.hardShadow(
+                    CircleShape,
+                    color = MaterialTheme.brutalistShadowColor
+                ) else Modifier
+            )
     ) {
         Row(
             modifier = Modifier
@@ -1061,12 +1144,20 @@ private fun SegmentedAppThemeSelector(
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Surface(
         shape = CircleShape,
-        color = if (isDark) MaterialTheme.colorScheme.surfaceContainerLowest
+        color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+               else if (isDark) MaterialTheme.colorScheme.surfaceContainerLowest
                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)),
+        border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                 else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.5f)),
         modifier = Modifier
             .fillMaxWidth()
             .height(46.dp)
+            .then(
+                if (isNeoBrutalist) Modifier.hardShadow(
+                    CircleShape,
+                    color = MaterialTheme.brutalistShadowColor
+                ) else Modifier
+            )
     ) {
         Row(
             modifier = Modifier
@@ -1119,7 +1210,8 @@ private fun ThemeSegmentItem(
         onClick = onClick,
         shape = CircleShape,
         color = backgroundColor,
-        border = if (isSelected && isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
+        border = if (isSelected && isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                 else if (isSelected && isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
         modifier = modifier.fillMaxHeight()
     ) {
         Row(
@@ -1148,7 +1240,8 @@ private fun ThemeSegmentItem(
 private fun TrustBadge(label: String) {
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        border = if (isNeoBrutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null
     ) {
         Text(
             text = label,

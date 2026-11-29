@@ -114,11 +114,13 @@ private fun WidgetContainer(
             .background(GlanceTheme.colors.widgetBackground)
             .padding(containerPadding)
     ) {
-        // --- Header: App Icon + Clean Brand Name ---
+        // --- Header: App Icon + Clean Brand Name, on a pastel band ---
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .padding(top = 2.dp, bottom = 2.dp)
+                .cornerRadius(12.dp)
+                .background(GlanceTheme.colors.primaryContainer)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
                 .clickable(actionStartActivity(openAppIntent)),
             verticalAlignment = Alignment.CenterVertically
         ) {

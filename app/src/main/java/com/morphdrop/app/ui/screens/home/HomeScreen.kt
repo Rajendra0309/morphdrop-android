@@ -1427,8 +1427,17 @@ private fun ToolPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth()
+            color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                    else MaterialTheme.colorScheme.surfaceContainerLow,
+            border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isNeoBrutalist) Modifier.hardShadow(
+                        RoundedCornerShape(24.dp),
+                        color = MaterialTheme.brutalistShadowColor
+                    ) else Modifier
+                )
         ) {
             Column(
                 modifier = Modifier

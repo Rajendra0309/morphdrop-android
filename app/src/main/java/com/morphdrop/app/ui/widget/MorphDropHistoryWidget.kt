@@ -105,11 +105,13 @@ private fun HistoryWidgetContainer(
             .background(GlanceTheme.colors.widgetBackground)
             .padding(if (isUltraCompact) 8.dp else 12.dp)
     ) {
-        // --- Header: History Icon + Title with vertical padding to prevent text clipping ---
+        // --- Header: History Icon + Title, on a pastel band ---
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .padding(top = 2.dp, bottom = 4.dp)
+                .cornerRadius(12.dp)
+                .background(GlanceTheme.colors.primaryContainer)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
                 .clickable(actionStartActivity(openHistoryIntent)),
             verticalAlignment = Alignment.CenterVertically
         ) {

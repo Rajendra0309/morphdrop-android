@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -104,6 +105,8 @@ import com.morphdrop.app.data.local.entity.ConversionHistoryEntity
 import com.morphdrop.app.domain.model.ConversionType
 import com.morphdrop.app.ui.components.BrutalistFilterChip
 import com.morphdrop.app.ui.components.EmptyState
+import com.morphdrop.app.ui.components.MorphButton
+import com.morphdrop.app.ui.components.MorphButtonVariant
 import com.morphdrop.app.ui.components.MorphDropSearchBar
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
 import com.morphdrop.app.ui.components.brutalistShadowColor
@@ -253,16 +256,27 @@ fun HistoryScreenContent(
 
     if (showClearDialog) {
         AlertDialog(
+            modifier = Modifier.then(
+                if (isNeoBrutalist) Modifier.border(
+                    BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    RoundedCornerShape(24.dp)
+                ) else Modifier
+            ),
+            shape = if (isNeoBrutalist) RoundedCornerShape(24.dp) else RoundedCornerShape(28.dp),
+            containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                             else MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showClearDialog = false },
             title = { Text("Clear History") },
             text = { Text("Are you sure you want to delete all conversion history logs? This cannot be undone.") },
             confirmButton = {
-                TextButton(onClick = {
-                    onClearAll()
-                    showClearDialog = false
-                }) {
-                    Text("Clear All", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                }
+                MorphButton(
+                    text = "Clear All",
+                    onClick = {
+                        onClearAll()
+                        showClearDialog = false
+                    },
+                    variant = MorphButtonVariant.Destructive
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
