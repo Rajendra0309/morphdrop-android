@@ -81,6 +81,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -121,6 +122,8 @@ import com.morphdrop.app.MainViewModel
 import com.morphdrop.app.domain.model.ConversionType
 import com.morphdrop.app.domain.model.LastOpenedPdf
 import com.morphdrop.app.ui.components.ConversionCard
+import com.morphdrop.app.ui.components.DEDICATED_SCREEN_TOOL_IDS
+import com.morphdrop.app.ui.components.ToolInfoPopup
 import com.morphdrop.app.ui.components.dashedBorder
 import com.morphdrop.app.ui.components.pressTransform
 import com.morphdrop.app.ui.components.pressedShadowOffset
@@ -144,7 +147,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     onNavigateToConfig: (conversionTypeId: String) -> Unit = {},
-    /** Long-press on a tool card: quick conversion with the tool's saved preset. */
+    /** Quick conversion with the tool's saved preset, offered inside the tool-info popup. */
     onQuickConvert: (conversionTypeId: String) -> Unit = {},
     onOpenRoute: (String) -> Unit = {},
     onNavigate: (String) -> Unit = {},
@@ -336,7 +339,7 @@ fun HomeScreenContent(
     onSearchQueryChange: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onNavigateToConfig: (String) -> Unit,
-    /** Long-press on a tool card: quick conversion with the tool's saved preset. */
+    /** Quick conversion with the tool's saved preset, offered inside the tool-info popup. */
     onQuickConvert: (String) -> Unit = {},
     onOpenRoute: (String) -> Unit = {},
     onNavigate: (String) -> Unit,
@@ -444,6 +447,12 @@ fun HomeScreenContent(
         keyboardController?.hide()
     }
     BackHandler(enabled = searchOpen && !imeVisible) { closeSearch() }
+    // Tool-info popup: long-press a tool card → a centered card with
+    // the tool's details. Back dismisses the popup before the search
+    // bar (this handler is registered after the search one, so it wins
+    // while the popup is open).
+    var toolInfoType by remember { mutableStateOf<ConversionType?>(null) }
+    BackHandler(enabled = toolInfoType != null) { toolInfoType = null }
     // The search button only bumps a counter in MainViewModel — it holds
     // no callback. This screen watches the counter and toggles its own
     // bar, so the tap works after any navigation (the old
@@ -645,7 +654,15 @@ fun HomeScreenContent(
         // so leaving composition doesn't reset it to "All 42".
         val chipsListState = rememberLazyListState()
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        // Blur under the tool-info popup (a RenderEffect, so it only
+        // applies on API 31+ — older devices just get the dim scrim).
+        // The popup overlay below is a sibling of this Box, so it stays
+        // sharp while everything behind it blurs.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (toolInfoType != null) Modifier.blur(12.dp) else Modifier)
+        ) {
             LazyVerticalGrid(
                 state = gridState,
                 columns = GridCells.Fixed(gridColumns),
@@ -689,7 +706,7 @@ fun HomeScreenContent(
                                     onClick = { onNavigateToConfig(item.id) },
                                     onLongClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onQuickConvert(item.id)
+                                        toolInfoType = item
                                     },
                                     onFavoriteToggle = { onToggleFavorite(item.id) },
                                     modifier = Modifier.fillMaxWidth(),
@@ -705,7 +722,7 @@ fun HomeScreenContent(
                             EmptyState(
                                 icon = Icons.Default.Favorite,
                                 title = "No favorites yet",
-                                body = "Long-press a tool or tap its heart to pin it here.",
+                                body = "Tap a tool's heart to pin it here.",
                                 actionLabel = "Browse all tools",
                                 onAction = { selectedFilter = HomeFilter.ALL }
                             )
@@ -718,7 +735,7 @@ fun HomeScreenContent(
                                     onClick = { onNavigateToConfig(item.id) },
                                     onLongClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onQuickConvert(item.id)
+                                        toolInfoType = item
                                     },
                                     onFavoriteToggle = { onToggleFavorite(item.id) },
                                     modifier = Modifier.fillMaxWidth(),
@@ -752,7 +769,7 @@ fun HomeScreenContent(
                                 onClick = { onNavigateToConfig(item.id) },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onQuickConvert(item.id)
+                                    toolInfoType = item
                                 },
                                 onFavoriteToggle = { onToggleFavorite(item.id) },
                                 modifier = Modifier.fillMaxWidth(),
@@ -808,7 +825,7 @@ fun HomeScreenContent(
                                             onClick = { onNavigateToConfig(item.id) },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                onQuickConvert(item.id)
+                                                toolInfoType = item
                                             },
                                             onFavoriteToggle = { onToggleFavorite(item.id) },
                                             modifier = Modifier.width(170.dp).animateItem(),
@@ -857,7 +874,7 @@ fun HomeScreenContent(
                                             onClick = { onNavigateToConfig(item.id) },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                onQuickConvert(item.id)
+                                                toolInfoType = item
                                             },
                                             onFavoriteToggle = { onToggleFavorite(item.id) },
                                             modifier = Modifier.fillMaxWidth(),
@@ -1202,6 +1219,47 @@ fun HomeScreenContent(
                             end = 16.dp,
                             bottom = if (imeVisible) 8.dp else 96.dp
                         )
+                )
+            }
+        }
+        // Tool-info popup overlay: a dim scrim over the blurred Home
+        // content, with the popup centered and sharp. Tap outside, the
+        // X, or Back closes it. The floating pill stays above the scrim
+        // (it is the app's persistent navigation, drawn by MainActivity)
+        // — tapping a tab navigates away and dismisses the popup.
+        if (toolInfoType != null) {
+            val tool = toolInfoType!!
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { toolInfoType = null }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                ToolInfoPopup(
+                    conversionType = tool,
+                    onOpenTool = {
+                        toolInfoType = null
+                        onNavigateToConfig(tool.id)
+                    },
+                    onQuickConvert = if (tool.id in DEDICATED_SCREEN_TOOL_IDS) {
+                        // Dedicated-screen tools open the same screen
+                        // either way, so no second button.
+                        null
+                    } else {
+                        {
+                            toolInfoType = null
+                            onQuickConvert(tool.id)
+                        }
+                    },
+                    onDismiss = { toolInfoType = null },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
                 )
             }
         }

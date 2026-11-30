@@ -2,10 +2,14 @@ package com.morphdrop.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,10 +29,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,7 +65,7 @@ fun ConversionCard(
     conversionType: ConversionType,
     onClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
-    /** Long-press: quick conversion with the tool's saved preset. Null = no long-press. */
+    /** Long-press: show the tool-info popup. Null = no long-press. */
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isCompact: Boolean = false,
@@ -70,6 +78,25 @@ fun ConversionCard(
     // while held (0.97 scale under System). Reads the same interaction
     // source as the click handler, so the press and the morph never fight.
     val pressAmount by rememberPressAmount(interactionSource)
+    // Hold feedback: keep holding past ~250ms and the card nudges a few
+    // dp to the side, so the finger feels the long-press land before the
+    // tool-info popup grows out of the card. A plain press-release never
+    // reaches the delay, so taps stay still.
+    val pressed by interactionSource.collectIsPressedAsState()
+    var holdNudged by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) {
+        if (pressed) {
+            kotlinx.coroutines.delay(250)
+            holdNudged = true
+        } else {
+            holdNudged = false
+        }
+    }
+    val holdNudgeX by animateDpAsState(
+        targetValue = if (holdNudged) 4.dp else 0.dp,
+        animationSpec = tween(150, easing = FastOutSlowInEasing),
+        label = "holdNudge"
+    )
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.surface.luminance() < 0.5f
     // Neo-Brutalist only: pastel fill per category (cream / peach /
@@ -80,12 +107,11 @@ fun ConversionCard(
     val shape = if (brutalist) RoundedCornerShape(12.dp) else RoundedCornerShape(16.dp)
     val fill = if (brutalist) brutalistCategoryFill(conversionType.category, isDark)
         else scheme.surfaceContainerHigh
-    // Long-press quick conversion only exists for tools that go through the
-    // conversion config screen; dedicated-screen tools (mirroring the
-    // special cases in NavGraph) open the same screen on long-press, so
-    // the accessibility text must not promise a quick conversion for them.
-    val quickConvertSuffix = if (onLongClick != null && conversionType.id !in DEDICATED_SCREEN_TOOL_IDS) {
-        ". Long-press for quick conversion."
+    // Long-press opens the tool-info popup for every tool now (the
+    // quick conversion moved inside the popup), so the accessibility
+    // text promises details, not a conversion.
+    val longPressSuffix = if (onLongClick != null) {
+        ". Long-press for details."
     } else {
         ""
     }
@@ -122,6 +148,7 @@ fun ConversionCard(
                 onLongClick = onLongClick
             )
             .pressTransform(pressAmount, brutalist)
+            .graphicsLayer { translationX = holdNudgeX.toPx() }
             .semantics {
                 contentDescription =
                     if (conversionType.id == "photo_studio" || conversionType.id == "qr_studio" ||
@@ -130,10 +157,10 @@ fun ConversionCard(
                     ) {
                         // Studios are not "X to Y" conversions, and
                         // multi-format tools have no single output type.
-                        "${conversionType.name}: ${conversionType.description}" + quickConvertSuffix
+                        "${conversionType.name}: ${conversionType.description}" + longPressSuffix
                     } else {
                         "${conversionType.name}: ${conversionType.inputType.displayName} " +
-                            "to ${conversionType.outputType.displayName}" + quickConvertSuffix
+                            "to ${conversionType.outputType.displayName}" + longPressSuffix
                     }
             },
         shape = shape,
@@ -253,7 +280,7 @@ fun ConversionCard(
 }
 
 /** Tools with their own screens; kept in sync with the NavGraph handlers. */
-private val DEDICATED_SCREEN_TOOL_IDS = setOf(
+internal val DEDICATED_SCREEN_TOOL_IDS = setOf(
     "ocr_text_extractor",
     "batch_ocr",
     "batch_pdf",
