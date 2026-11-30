@@ -10,6 +10,22 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <!-- PDF viewer: the viewer is a separate Activity, so a Compose
+         shared-element morph cannot cross into it. Instead the viewer
+         enters with the same motion language as the dock-rise — it
+         rises out of the thumbnail/card that opened it (slide from the
+         bottom + fade, 300ms) and sinks back on return. Theme-level,
+         so every launch site (Home, PDF tools, widgets, external
+         shares) gets it with no call-site changes. The night variant
+         of Theme.MorphDrop is picked up through the parent. -->
+    <style name="Theme.MorphDrop.PdfViewer" parent="Theme.MorphDrop">
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowEnterTransition">@transition/pdf_viewer_enter</item>
+        <item name="android:windowReturnTransition">@transition/pdf_viewer_exit</item>
+        <item name="android:windowExitTransition">@transition/pdf_viewer_exit</item>
+        <item name="android:windowReenterTransition">@transition/pdf_viewer_enter</item>
+    </style>
+
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
         <!-- Background of the splash screen -->
         <item name="windowSplashScreenBackground">@color/premium_off_white</item>

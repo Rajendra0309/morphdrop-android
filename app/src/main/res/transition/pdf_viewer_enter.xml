@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PDF viewer enter: the viewer rises out of the thumbnail/card that
+  opened it — slide from the bottom + fade, 300ms FastOutSlowIn, the
+  same motion language as the dock-rise tab switch. The viewer is a
+  separate Activity, so a Compose shared-element morph cannot cross
+  into it; this theme-level window transition is the closest faithful
+  equivalent and covers every launch site.
+-->
+<transitionSet xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="300"
+    android:interpolator="@android:interpolator/fast_out_slow_in">
+    <slide android:slideEdge="bottom" />
+    <fade />
+</transitionSet>
