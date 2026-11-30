@@ -1,5 +1,7 @@
 package com.morphdrop.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -23,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,9 +61,15 @@ fun ConversionCard(
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isCompact: Boolean = false,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val (badgeContainer, badgeContent) = conversionType.inputType.chipColors()
     val interactionSource = remember { MutableInteractionSource() }
+    // Press feedback: the card sinks 2dp and its hard shadow compresses
+    // while held (0.97 scale under System). Reads the same interaction
+    // source as the click handler, so the press and the morph never fight.
+    val pressAmount by rememberPressAmount(interactionSource)
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.surface.luminance() < 0.5f
     // Neo-Brutalist only: pastel fill per category (cream / peach /
@@ -81,11 +90,30 @@ fun ConversionCard(
         ""
     }
 
+    // Shared-element source: the card morphs into its tool screen
+    // (same "tool-<id>" key on the target). The scope params are only
+    // passed for the card's canonical instance — the favorites rail
+    // copy of a tool has no shared bounds, or the same tool would
+    // register the key twice on Home and the morph would pick the
+    // wrong card.
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-${conversionType.id}"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     Card(
         modifier = modifier
+            .then(sharedModifier)
             .then(
-                if (brutalist) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
-                else Modifier
+                if (brutalist) Modifier.hardShadow(
+                    shape,
+                    offset = pressedShadowOffset(pressAmount),
+                    color = MaterialTheme.brutalistShadowColor
+                ) else Modifier
             )
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -93,6 +121,7 @@ fun ConversionCard(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
+            .pressTransform(pressAmount, brutalist)
             .semantics {
                 contentDescription =
                     if (conversionType.id == "photo_studio" || conversionType.id == "qr_studio" ||

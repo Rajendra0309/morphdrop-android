@@ -5,6 +5,8 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -16,6 +18,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -119,6 +122,9 @@ import com.morphdrop.app.domain.model.ConversionType
 import com.morphdrop.app.domain.model.LastOpenedPdf
 import com.morphdrop.app.ui.components.ConversionCard
 import com.morphdrop.app.ui.components.dashedBorder
+import com.morphdrop.app.ui.components.pressTransform
+import com.morphdrop.app.ui.components.pressedShadowOffset
+import com.morphdrop.app.ui.components.rememberPressAmount
 import com.morphdrop.app.ui.components.EmptyState
 import com.morphdrop.app.ui.components.MorphDropSearchBar
 import com.morphdrop.app.ui.components.MorphScaffold
@@ -145,7 +151,9 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     mainViewModel: MainViewModel,
     gridColumns: Int = 2,
-    hasNavigationRail: Boolean = false
+    hasNavigationRail: Boolean = false,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val filteredTypes by viewModel.filteredConversionTypes.collectAsStateWithLifecycle()
@@ -254,7 +262,9 @@ fun HomeScreen(
         onOpenRoute = onOpenRoute,
         onNavigate = onNavigate,
         gridColumns = gridColumns,
-        hasNavigationRail = hasNavigationRail
+        hasNavigationRail = hasNavigationRail,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
     )
 }
 
@@ -334,7 +344,9 @@ fun HomeScreenContent(
     searchRequests: Int = 0,
     setSearchOpen: (Boolean) -> Unit = {},
     gridColumns: Int = 2,
-    hasNavigationRail: Boolean = false
+    hasNavigationRail: Boolean = false,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     // Saved across navigation: when the user opens a tool and comes back,
     // Home is recomposed from the back-stack entry's saved state, and a
@@ -680,7 +692,9 @@ fun HomeScreenContent(
                                         onQuickConvert(item.id)
                                     },
                                     onFavoriteToggle = { onToggleFavorite(item.id) },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = animatedVisibilityScope,
                                 )
                             }
                         }
@@ -707,7 +721,9 @@ fun HomeScreenContent(
                                         onQuickConvert(item.id)
                                     },
                                     onFavoriteToggle = { onToggleFavorite(item.id) },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = animatedVisibilityScope,
                                 )
                             }
                         }
@@ -739,7 +755,9 @@ fun HomeScreenContent(
                                     onQuickConvert(item.id)
                                 },
                                 onFavoriteToggle = { onToggleFavorite(item.id) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
                             )
                         }
                     }
@@ -842,7 +860,9 @@ fun HomeScreenContent(
                                                 onQuickConvert(item.id)
                                             },
                                             onFavoriteToggle = { onToggleFavorite(item.id) },
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier.fillMaxWidth(),
+                                            sharedTransitionScope = sharedTransitionScope,
+                                            animatedVisibilityScope = animatedVisibilityScope,
                                         )
                                     }
                                 }
@@ -1274,8 +1294,13 @@ private fun DropZoneCard(onPickFile: () -> Unit) {
     // no shadow. Copy is exactly as before, in both styles.
     val brutalist = isNeoBrutalist
     val shape = RoundedCornerShape(20.dp)
+    // Press feedback: sink + shadow compress under Neo-Brutalist,
+    // 0.97 scale under System (same shared helper as the tool cards).
+    val dropZoneInteractionSource = remember { MutableInteractionSource() }
+    val dropZonePressAmount by rememberPressAmount(dropZoneInteractionSource)
     Surface(
         onClick = onPickFile,
+        interactionSource = dropZoneInteractionSource,
         shape = shape,
         color = if (brutalist) {
             if (isDark) BrutalistLemonDark else BrutalistLemonLight
@@ -1284,10 +1309,11 @@ private fun DropZoneCard(onPickFile: () -> Unit) {
         },
         modifier = Modifier
             .fillMaxWidth()
+            .pressTransform(dropZonePressAmount, brutalist)
             .then(
                 if (brutalist) Modifier.hardShadow(
                     shape,
-                    offset = 4.dp,
+                    offset = pressedShadowOffset(dropZonePressAmount),
                     color = MaterialTheme.brutalistShadowColor
                 ) else Modifier
             )
@@ -1377,8 +1403,13 @@ private fun FavoritesSeeAllCard(count: Int, onClick: () -> Unit) {
     // Under the System style it is the original low-container card
     // with a primary-colored label.
     val brutalist = isNeoBrutalist
+    // Press feedback: sink + shadow compress under Neo-Brutalist,
+    // 0.97 scale under System (same shared helper as the tool cards).
+    val seeAllInteractionSource = remember { MutableInteractionSource() }
+    val seeAllPressAmount by rememberPressAmount(seeAllInteractionSource)
     Card(
         onClick = onClick,
+        interactionSource = seeAllInteractionSource,
         shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = if (brutalist) scheme.surface else scheme.surfaceContainerLow,
@@ -1389,10 +1420,11 @@ private fun FavoritesSeeAllCard(count: Int, onClick: () -> Unit) {
             else CardDefaults.cardElevation(),
         modifier = Modifier
             .width(110.dp)
+            .pressTransform(seeAllPressAmount, brutalist)
             .then(
                 if (brutalist) Modifier.hardShadow(
                     shape,
-                    offset = 4.dp,
+                    offset = pressedShadowOffset(seeAllPressAmount),
                     color = MaterialTheme.brutalistShadowColor
                 ) else Modifier
             )

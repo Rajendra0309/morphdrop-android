@@ -2,6 +2,8 @@ package com.morphdrop.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -12,13 +14,18 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.DraggableState
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -40,17 +47,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 sealed class NavItem(val route: String, val icon: ImageVector, val label: String) {
@@ -77,6 +96,85 @@ fun MorphDropBottomNavigation(
     // Under the System style the pill is the original floating bar —
     // surfaceContainerHigh with the soft 4dp elevation, no border.
     val brutalist = isNeoBrutalist
+    // Press feedback for the search button beside the pill: sink +
+    // shadow compress under Neo-Brutalist, 0.97 scale under System.
+    val searchInteractionSource = remember { MutableInteractionSource() }
+    val searchPressAmount by rememberPressAmount(searchInteractionSource)
+
+    // The pill's selected background is a thumb the user can HOLD and
+    // DRAG — it follows the finger and settles on the nearest tab when
+    // released, like the iOS liquid-glass picker (and the Flipkart
+    // category strip he showed). Taps on the tabs still work. The old
+    // version only jumped to the next/previous tab on release, which is
+    // not what he asked for. The tabs have different widths (the
+    // selected one shows a label), so each tab's position and width are
+    // measured and the thumb glides between them.
+    val currentIndex = items.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    // Measured (x, width) of each tab in px, relative to the pill.
+    val tabRects = remember { mutableStateListOf(0f to 0f, 0f to 0f, 0f to 0f) }
+    // The thumb's x (px). An Animatable so releases and taps glide;
+    // drags snap it straight to the finger.
+    val thumbX = remember { Animatable(0f) }
+    var isDragging by remember { mutableStateOf(false) }
+    var thumbPlaced by remember { mutableStateOf(false) }
+    // The thumb's width, interpolated between the widths of the two
+    // tabs its left edge is between — so it stretches and shrinks
+    // smoothly instead of jumping. (Labels only follow the settled
+    // selection, so the widths stay still mid-drag.)
+    val thumbWidthPx by remember {
+        derivedStateOf {
+            val rects = tabRects.toList()
+            if (rects.any { it.second <= 0f }) 0f else {
+                val x = thumbX.value
+                val starts = rects.map { it.first }
+                val idx = starts.indexOfLast { it <= x }.coerceAtLeast(0)
+                if (idx >= rects.lastIndex) rects.last().second else {
+                    val f = ((x - starts[idx]) / (starts[idx + 1] - starts[idx])).coerceIn(0f, 1f)
+                    rects[idx].second + (rects[idx + 1].second - rects[idx].second) * f
+                }
+            }
+        }
+    }
+    // The tab under the thumb's centre — the icon/text colours follow
+    // this while dragging, so they switch as the thumb crosses a tab.
+    val dragCurrentIndex by remember {
+        derivedStateOf {
+            val rects = tabRects.toList()
+            if (rects.any { it.second <= 0f }) currentIndex else {
+                val refWidth = rects[currentIndex].second
+                val center = thumbX.value + refWidth / 2f
+                rects.indices.minByOrNull {
+                    kotlin.math.abs((rects[it].first + rects[it].second / 2f) - center)
+                } ?: currentIndex
+            }
+        }
+    }
+    fun targetTabX(i: Int): Float = tabRects.getOrNull(i)?.first ?: 0f
+    // Glide the thumb onto the selected tab, and keep it glued there
+    // while the tab's label expands or shrinks (a tab's x can move
+    // when an earlier tab's label opens or closes).
+    LaunchedEffect(currentIndex, tabRects) {
+        if (isDragging) return@LaunchedEffect
+        val target = targetTabX(currentIndex)
+        if (target <= 0f) return@LaunchedEffect
+        if (!thumbPlaced) {
+            thumbX.snapTo(target)
+            thumbPlaced = true
+        } else {
+            thumbX.animateTo(target, tween(150, easing = FastOutSlowInEasing))
+        }
+    }
+    val pillDragState = remember {
+        DraggableState { delta ->
+            scope.launch {
+                val minX = tabRects.firstOrNull()?.first ?: 0f
+                val maxX = tabRects.lastOrNull()?.first ?: 0f
+                thumbX.snapTo((thumbX.value + delta).coerceIn(minX, maxX))
+            }
+        }
+    }
 
     Row(
         modifier = modifier
@@ -100,6 +198,25 @@ fun MorphDropBottomNavigation(
             modifier = Modifier
                 .height(64.dp)
                 .wrapContentWidth()
+                .draggable(
+                    state = pillDragState,
+                    orientation = Orientation.Horizontal,
+                    onDragStarted = { isDragging = true },
+                    onDragStopped = {
+                        // Settle on the nearest tab. The thumb glides
+                        // there via the effect; the screen switches now.
+                        val target = dragCurrentIndex
+                        if (target == currentIndex) {
+                            thumbX.animateTo(
+                                targetTabX(target),
+                                tween(250, easing = FastOutSlowInEasing)
+                            )
+                        } else {
+                            onNavigate(items[target].route)
+                        }
+                        isDragging = false
+                    }
+                )
                 .then(
                     if (brutalist) Modifier.hardShadow(
                         RoundedCornerShape(100.dp),
@@ -107,73 +224,89 @@ fun MorphDropBottomNavigation(
                     ) else Modifier
                 )
         ) {
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 8.dp)
-                    .fillMaxHeight(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items.forEach { item ->
-                    val isSelected = currentRoute == item.route
-                    
-                    val containerColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        animationSpec = tween(400),
-                        label = "pillColor"
-                    )
-                    
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = tween(400),
-                        label = "contentColor"
-                    )
-
+            Box(modifier = Modifier.fillMaxSize()) {
+                // The sliding thumb — the selected tab's background,
+                // riding on the finger. Tabs are 48dp tall in a 64dp
+                // pill, so it sits at y = 8dp.
+                if (tabRects[currentIndex].second > 0f) {
                     Box(
                         modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    thumbX.value.roundToInt(),
+                                    with(density) { 8.dp.roundToPx() }
+                                )
+                            }
+                            .width(with(density) { thumbWidthPx.toDp() })
                             .height(48.dp)
-                            .defaultMinSize(minWidth = 48.dp)
-                            .clip(CircleShape)
-                            .background(containerColor)
+                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
                             .then(
-                                if (brutalist && isSelected) Modifier.border(
+                                if (brutalist) Modifier.border(
                                     BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
                                     CircleShape
                                 ) else Modifier
                             )
-                            .selectable(
-                                selected = isSelected,
-                                onClick = { onNavigate(item.route) },
-                                role = Role.Tab,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            )
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = if (isSelected) null else item.label,
-                                tint = contentColor,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            
-                            AnimatedVisibility(
-                                visible = isSelected,
-                                enter = fadeIn() + expandHorizontally(),
-                                exit = fadeOut() + shrinkHorizontally()
-                            ) {
-                                Text(
-                                    text = item.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = contentColor,
-                                    modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEachIndexed { i, item ->
+                        val isSelected = currentRoute == item.route
+                        val isCurrent = if (isDragging) dragCurrentIndex == i else isSelected
+
+                        val contentColor by animateColorAsState(
+                            targetValue = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = tween(400),
+                            label = "contentColor"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .defaultMinSize(minWidth = 48.dp)
+                                .clip(CircleShape)
+                                .onGloballyPositioned { coords ->
+                                    tabRects[i] = coords.boundsInParent().left to coords.size.width.toFloat()
+                                }
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = { onNavigate(item.route) },
+                                    role = Role.Tab,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
                                 )
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = if (isSelected) null else item.label,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(24.dp)
+                                )
+
+                                AnimatedVisibility(
+                                    visible = isSelected,
+                                    enter = fadeIn() + expandHorizontally(),
+                                    exit = fadeOut() + shrinkHorizontally()
+                                ) {
+                                    Text(
+                                        text = item.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = contentColor,
+                                        modifier = Modifier.padding(start = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -191,6 +324,7 @@ fun MorphDropBottomNavigation(
                 Spacer(modifier = Modifier.width(12.dp))
                 Surface(
                     onClick = onSearchClick,
+                    interactionSource = searchInteractionSource,
                     shape = CircleShape,
                     // Active while a search bar is open: the same lemon
                     // fill as the selected tab and the open bar, so the
@@ -203,9 +337,11 @@ fun MorphDropBottomNavigation(
                     border = if (brutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
                     modifier = Modifier
                         .size(64.dp)
+                        .pressTransform(searchPressAmount, brutalist)
                         .then(
                             if (brutalist) Modifier.hardShadow(
                                 CircleShape,
+                                offset = pressedShadowOffset(searchPressAmount),
                                 color = MaterialTheme.brutalistShadowColor
                             ) else Modifier
                         )
@@ -248,6 +384,9 @@ fun MorphDropNavigationRail(
     // Neo-Brutalist only: the app mark and search button carry ink
     // borders. Under the System style they are the original plain tiles.
     val brutalist = isNeoBrutalist
+    // Press feedback for the rail search button (same shared helper).
+    val railSearchInteractionSource = remember { MutableInteractionSource() }
+    val railSearchPressAmount by rememberPressAmount(railSearchInteractionSource)
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -296,13 +435,16 @@ fun MorphDropNavigationRail(
                 ) {
                     Surface(
                         onClick = onSearchClick,
+                        interactionSource = railSearchInteractionSource,
                         shape = CircleShape,
                         // Active while a search bar is open: the same
                         // lemon fill as the selected tab and the open bar.
                         color = if (isSearchActive) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.secondaryContainer,
                         border = if (brutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null,
-                        modifier = Modifier.size(56.dp)
+                        modifier = Modifier
+                            .size(56.dp)
+                            .pressTransform(railSearchPressAmount, brutalist)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(

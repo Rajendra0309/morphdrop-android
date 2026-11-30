@@ -12,6 +12,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,9 @@ fun PrimaryButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val haptic = rememberHapticHelper()
+    // Press feedback: sink + shadow compress under Neo-Brutalist,
+    // 0.97 scale under System (same shared helper as MorphButton).
+    val pressAmount by rememberPressAmount(interactionSource, enabled)
     // Neo-Brutalist only: 12dp corners and a hard offset shadow when
     // enabled. Under the System style the button is the original pill
     // (CircleShape) with the soft 6dp elevation shadow.
@@ -51,11 +55,16 @@ fun PrimaryButton(
 
     // Hard offset shadow when enabled, flat when disabled. No border: the
     // fill is the scheme primary (ink in light, paper in dark), so an
-    // outline-colored border would be invisible against it.
+    // outline-colored border would be invisible against it. The shadow
+    // compresses 4dp → 2dp while pressed.
     val buttonModifier = modifier
         .then(
             if (brutalist) {
-                if (enabled) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+                if (enabled) Modifier.hardShadow(
+                    shape,
+                    offset = pressedShadowOffset(pressAmount),
+                    color = MaterialTheme.brutalistShadowColor
+                )
                 else Modifier
             } else {
                 Modifier.shadow(elevation = if (enabled) 6.dp else 0.dp, shape = shape)
@@ -74,6 +83,7 @@ fun PrimaryButton(
                 onClick()
             }
         )
+        .pressTransform(pressAmount, brutalist)
         .padding(contentPadding)
 
     Box(

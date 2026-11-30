@@ -2,6 +2,7 @@ package com.morphdrop.app.ui.components
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,6 +78,11 @@ fun MorphButton(
     val minHeight = if (variant == MorphButtonVariant.Primary) 56.dp else 48.dp
     val scheme = MaterialTheme.colorScheme
     val shadowColor = MaterialTheme.brutalistShadowColor
+    // Press feedback: sink + shadow compress under Neo-Brutalist,
+    // 0.97 scale under System — the same interaction source the
+    // Surface click uses, so press and tap stay in sync.
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressAmount by rememberPressAmount(interactionSource, enabled)
 
     val containerColor: Color
     val contentColor: Color
@@ -125,8 +133,9 @@ fun MorphButton(
 
     // Hard offset shadow on the filled, outlined and destructive variants,
     // Neo-Brutalist only; the ghost variant and the disabled state stay flat.
+    // The shadow compresses 4dp → 2dp while pressed.
     val shadowModifier = if (brutalist && enabled && variant != MorphButtonVariant.Ghost) {
-        Modifier.hardShadow(shape, color = shadowColor)
+        Modifier.hardShadow(shape, offset = pressedShadowOffset(pressAmount), color = shadowColor)
     } else {
         Modifier
     }
@@ -137,8 +146,10 @@ fun MorphButton(
             onClick()
         },
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
             .then(shadowModifier)
+            .pressTransform(pressAmount, brutalist)
             .defaultMinSize(minHeight = minHeight)
             .semantics { role = Role.Button }
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
