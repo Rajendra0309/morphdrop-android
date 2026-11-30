@@ -38,6 +38,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 
 @Composable
@@ -73,7 +74,14 @@ fun NavGraph(
         enterTransition = {
             val isTopLevel = targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes
             if (isTopLevel) {
-                fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
+                // Dock-rise: switching Home ↔ History ↔ Settings lifts
+                // the incoming screen out of the navbar pill — a soft,
+                // quick rise + fade (~280ms). Tabs only; tool screens
+                // keep the card-zoom morph (the non-top-level branch).
+                slideInVertically(
+                    initialOffsetY = { fullHeight -> (fullHeight * 0.08f).toInt() },
+                    animationSpec = tween(280, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing))
             } else {
                 slideInHorizontally(
                     initialOffsetX = { fullWidth -> (fullWidth * 0.15f).toInt() },
@@ -84,6 +92,9 @@ fun NavGraph(
         exitTransition = {
             val isTopLevel = targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes
             if (isTopLevel) {
+                // Outgoing tab just fades — the incoming screen rising
+                // over it is the whole effect; sinking it as well would
+                // make the two fight.
                 fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
             } else {
                 slideOutHorizontally(
@@ -95,12 +106,17 @@ fun NavGraph(
         popEnterTransition = {
             val isTopLevel = targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes
             if (isTopLevel) {
-                fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
+                // Back to a tab: the same dock-rise as a forward switch.
+                slideInVertically(
+                    initialOffsetY = { fullHeight -> (fullHeight * 0.08f).toInt() },
+                    animationSpec = tween(280, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing))
             } else {
-                slideInHorizontally(
-                    initialOffsetX = { fullWidth -> -(fullWidth * 0.15f).toInt() },
-                    animationSpec = tween(300, easing = FastOutSlowInEasing)
-                ) + fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                // Back: fade only, no slide — the shared element is the
+                // only thing that moves (the card shrinking back into
+                // place). Sliding the outgoing screen as well made the
+                // whole config screen ghost over Home on a slow back.
+                fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))
             }
         },
         popExitTransition = {
@@ -108,10 +124,8 @@ fun NavGraph(
             if (isTopLevel) {
                 fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
             } else {
-                slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> (fullWidth * 0.15f).toInt() },
-                    animationSpec = tween(300, easing = FastOutSlowInEasing)
-                ) + fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                // Back: fade only, no slide — see popEnter above.
+                fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
             }
         }
     ) {
@@ -166,7 +180,9 @@ fun NavGraph(
                 },
                 mainViewModel = mainViewModel,
                 gridColumns = gridColumns,
-                hasNavigationRail = isExpanded
+                hasNavigationRail = isExpanded,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -241,7 +257,9 @@ fun NavGraph(
             val autoStart = backStackEntry.arguments?.getString("autostart") == "true"
             if (typeId == "ocr_text_extractor") {
                 OcrScreen(
-                    onNavigateBack = navigateUpOrFinish
+                    onNavigateBack = navigateUpOrFinish,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this
                 )
             } else {
                 ConversionConfigScreen(
@@ -250,7 +268,10 @@ fun NavGraph(
                     onNavigateBack = navigateUpOrFinish,
                     onNavigateToProcessing = { tId, workId ->
                         navController.navigate(Screen.Processing.createRoute(tId, workId))
-                    }
+                    },
+                    toolId = typeId,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this
                 )
             }
         }
@@ -264,13 +285,17 @@ fun NavGraph(
 
         composable(Screen.PhotoStudio.route) {
             PhotoStudioScreen(
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
         composable(Screen.QrStudio.route) {
             QrStudioScreen(
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -279,19 +304,25 @@ fun NavGraph(
                 onNavigateBack = navigateUpOrFinish,
                 onNavigateToProcessing = { tId, workId ->
                     navController.navigate(Screen.Processing.createRoute(tId, workId))
-                }
+                },
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
         composable(Screen.BatchOcr.route) {
             BatchOcrScreen(
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
         composable(Screen.BatchPdf.route) {
             BatchPdfScreen(
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -383,7 +414,9 @@ fun NavGraph(
             MarkdownEditorScreen(
                 uriString = uriString,
                 isNew = isNew,
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -399,7 +432,9 @@ fun NavGraph(
             val uriString = backStackEntry.arguments?.getString("uri")?.takeIf { it.isNotBlank() && it != "{uri}" }
             PdfWatermarkScreen(
                 initialUri = uriString?.let { Uri.parse(it) },
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -415,7 +450,9 @@ fun NavGraph(
             val uriString = backStackEntry.arguments?.getString("uri")?.takeIf { it.isNotBlank() && it != "{uri}" }
             PdfPageNumbersScreen(
                 initialUri = uriString?.let { Uri.parse(it) },
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -431,7 +468,9 @@ fun NavGraph(
             val uriString = backStackEntry.arguments?.getString("uri")?.takeIf { it.isNotBlank() && it != "{uri}" }
             PdfCompressScreen(
                 initialUri = uriString?.let { Uri.parse(it) },
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -447,7 +486,9 @@ fun NavGraph(
             val uriString = backStackEntry.arguments?.getString("uri")?.takeIf { it.isNotBlank() && it != "{uri}" }
             PdfRotateScreen(
                 initialUri = uriString?.let { Uri.parse(it) },
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
     }
