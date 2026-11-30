@@ -52,10 +52,11 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
  * behind it (see HomeScreen's overlay); only this card stays sharp.
  *
  * Tap outside, the X, or Back closes it. "Open tool" opens the config
- * screen like a tap; "Quick convert" (only for tools that go through
- * the config screen — dedicated-screen tools open the same screen
- * either way) starts a conversion with the tool's saved preset, which
- * is what long-press used to do directly.
+ * screen like a tap — no file picker, the user sees the tool and its
+ * options first. "Quick convert" (only for tools that go through the
+ * config screen — dedicated-screen tools open the same screen either
+ * way) jumps straight to the file picker and, once files are picked,
+ * starts the conversion with the tool's saved preset.
  */
 @Composable
 fun ToolInfoPopup(

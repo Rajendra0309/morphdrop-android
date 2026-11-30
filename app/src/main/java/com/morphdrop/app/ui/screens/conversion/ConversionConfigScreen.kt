@@ -190,9 +190,15 @@ fun ConversionConfigScreen(
         isAppendingFiles = false
     }
 
-    LaunchedEffect(Unit) {
+    // The file picker only opens by itself for a quick conversion
+    // (autoStart): "Open tool" and a plain tap on a Home card open the
+    // config so the user can see the tool and its options first, and
+    // the picker waits for a tap on the file area. Quick convert jumps
+    // straight to picking a file, then auto-starts with the saved
+    // preset (the effect below).
+    LaunchedEffect(autoStart) {
         val hasIncomingUri = !initialUri.isNullOrBlank() || state.hasInitialUri
-        if (!hasAutoLaunchedPicker && !hasIncomingUri && state.selectedFileUris.isEmpty() && state.workbenchImageItems.isEmpty()) {
+        if (autoStart && !hasAutoLaunchedPicker && !hasIncomingUri && state.selectedFileUris.isEmpty() && state.workbenchImageItems.isEmpty()) {
             hasAutoLaunchedPicker = true
             if (isImageConversion) {
                 imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

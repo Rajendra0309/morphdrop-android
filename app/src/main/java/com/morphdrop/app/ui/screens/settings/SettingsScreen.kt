@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
@@ -1194,7 +1193,6 @@ private fun SwipeableSegmentedControl(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
     val count = options.size
     Surface(
         shape = CircleShape,
@@ -1220,34 +1218,32 @@ private fun SwipeableSegmentedControl(
             val stepPx = segmentWidthPx + gapPx
             val minX = padPx
             val maxX = padPx + (count - 1) * stepPx
-            // The thumb's x (px, from the pill's left edge). An
-            // Animatable so taps and releases glide; drags snap it
-            // straight to the finger.
-            val thumbX = remember { Animatable(padPx + selectedIndex * stepPx) }
+            // The thumb's x (px, from the pill's left edge). It glides
+            // to whichever segment the finger moves near — magnetic, so
+            // it shifts automatically when the finger gets close to a
+            // segment's text, and a fast drag can never leave it stuck.
+            // The finger's x is tracked synchronously in a plain state
+            // (no coroutine per delta); the thumb is driven
+            // declaratively by animateFloatAsState on the segment it
+            // sits on.
+            var fingerXPx by remember { mutableFloatStateOf(padPx + selectedIndex * stepPx) }
             var isDragging by remember { mutableStateOf(false) }
-            // The segment under the thumb's centre — the content colours
-            // follow this, so they switch as the thumb crosses a
-            // midpoint mid-drag.
-            val currentIndex by remember {
-                derivedStateOf {
-                    ((thumbX.value - padPx) / stepPx).roundToInt().coerceIn(0, count - 1)
-                }
+            // The segment the thumb sits on: the one under the finger
+            // while dragging, the selected one otherwise. (A plain
+            // value, so it always reads the fresh selectedIndex.)
+            val currentIndex: Int = run {
+                if (isDragging) {
+                    ((fingerXPx - padPx) / stepPx).roundToInt().coerceIn(0, count - 1)
+                } else selectedIndex
             }
-            // Follow a selection made elsewhere (or a width change) by
-            // gliding the thumb to the selected segment.
-            LaunchedEffect(selectedIndex, stepPx) {
-                if (!isDragging) {
-                    thumbX.animateTo(
-                        padPx + selectedIndex * stepPx,
-                        tween(300, easing = FastOutSlowInEasing)
-                    )
-                }
-            }
+            val thumbX by animateFloatAsState(
+                targetValue = padPx + currentIndex * stepPx,
+                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                label = "thumbX"
+            )
             val dragState = remember(stepPx) {
                 DraggableState { delta ->
-                    scope.launch {
-                        thumbX.snapTo((thumbX.value + delta).coerceIn(minX, maxX))
-                    }
+                    fingerXPx = (fingerXPx + delta).coerceIn(minX, maxX)
                 }
             }
             Box(
@@ -1258,14 +1254,12 @@ private fun SwipeableSegmentedControl(
                         orientation = Orientation.Horizontal,
                         onDragStarted = { isDragging = true },
                         onDragStopped = {
-                            val target = ((thumbX.value - padPx) / stepPx)
+                            // Settle on the segment under the finger.
+                            // The thumb is already gliding there.
+                            val target = ((fingerXPx - padPx) / stepPx)
                                 .roundToInt().coerceIn(0, count - 1)
-                            thumbX.animateTo(
-                                padPx + target * stepPx,
-                                tween(250, easing = FastOutSlowInEasing)
-                            )
-                            if (target != selectedIndex) onSelect(target)
                             isDragging = false
+                            if (target != selectedIndex) onSelect(target)
                         }
                     )
             ) {
@@ -1276,7 +1270,7 @@ private fun SwipeableSegmentedControl(
                     modifier = Modifier
                         .offset {
                             IntOffset(
-                                thumbX.value.roundToInt(),
+                                thumbX.roundToInt(),
                                 with(density) { 3.dp.roundToPx() }
                             )
                         }
@@ -1314,15 +1308,7 @@ private fun SwipeableSegmentedControl(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clickable {
-                                    scope.launch {
-                                        thumbX.animateTo(
-                                            padPx + i * stepPx,
-                                            tween(300, easing = FastOutSlowInEasing)
-                                        )
-                                    }
-                                    onSelect(i)
-                                },
+                                .clickable { onSelect(i) },
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {

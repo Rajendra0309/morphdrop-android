@@ -148,8 +148,9 @@ fun NavGraph(
                     }
                 },
                 // Long-press quick conversion: same destinations, but the config
-                // screen auto-starts processing with the saved preset once files
-                // are picked. Tools with dedicated screens fall back to normal.
+                // screen auto-opens the file picker and auto-starts processing
+                // with the saved preset once files are picked. Tools with
+                // dedicated screens fall back to normal.
                 onQuickConvert = { conversionTypeId ->
                     when (conversionTypeId) {
                         "ocr_text_extractor" -> navController.navigate(Screen.Ocr.route)
