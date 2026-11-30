@@ -10,6 +10,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -144,8 +146,21 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
 @Composable
 fun BatchPdfScreen(
     onNavigateBack: () -> Unit,
-    viewModel: BatchPdfViewModel = hiltViewModel()
+    viewModel: BatchPdfViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-batch_pdf"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
@@ -213,6 +228,7 @@ fun BatchPdfScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
         ) {
             // Interactive Step Breadcrumbs
             StepProgressBar(

@@ -24,6 +24,8 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val appThemeStyle: AppThemeStyle = AppThemeStyle.NEO_BRUTALIST,
     val dynamicColorEnabled: Boolean = false,
+    val hapticsEnabled: Boolean = true,
+    val soundEnabled: Boolean = false,
     val defaultOutputDirectory: String = "Downloads/MorphDrop",
     val cacheSizeFormatted: String = "0 B",
     val appVersion: String = "v${BuildConfig.VERSION_NAME}",
@@ -59,6 +61,28 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.appThemeStyle.collect { style ->
                 _uiState.update { it.copy(appThemeStyle = style) }
             }
+        }
+        viewModelScope.launch {
+            settingsRepository.hapticsEnabled.collect { enabled ->
+                _uiState.update { it.copy(hapticsEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.soundEnabled.collect { enabled ->
+                _uiState.update { it.copy(soundEnabled = enabled) }
+            }
+        }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHapticsEnabled(enabled)
+        }
+    }
+
+    fun setSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setSoundEnabled(enabled)
         }
     }
 

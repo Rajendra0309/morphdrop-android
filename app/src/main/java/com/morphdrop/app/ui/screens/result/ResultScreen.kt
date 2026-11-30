@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -79,6 +80,8 @@ import com.morphdrop.app.ui.theme.BrutalistPeachDark
 import com.morphdrop.app.ui.theme.BrutalistPeachLight
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.isNeoBrutalist
+import com.morphdrop.app.ui.utils.rememberHapticHelper
+import com.morphdrop.app.ui.utils.rememberSoundHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +93,18 @@ fun ResultScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptic = rememberHapticHelper()
+    val sound = rememberSoundHelper()
+
+    // Success buzz + tick the moment the result lands. The effect keys
+    // on the loading/error transition, so it fires once when the
+    // conversion finishes — never on the error branch, never twice.
+    LaunchedEffect(state.isLoading, state.errorMessage) {
+        if (!state.isLoading && state.errorMessage == null) {
+            haptic.success()
+            sound.tick()
+        }
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 

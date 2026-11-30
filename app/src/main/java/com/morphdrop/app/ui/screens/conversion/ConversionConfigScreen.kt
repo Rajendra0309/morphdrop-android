@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -130,6 +132,11 @@ fun ConversionConfigScreen(
     onNavigateBack: () -> Unit = {},
     onNavigateToProcessing: (conversionTypeId: String, workId: String) -> Unit = { _, _ -> },
     viewModel: ConversionConfigViewModel = hiltViewModel(),
+    /** The tool's id, from the route — the shared-element key, so the
+     * config screen morphs in from its Home card ("tool-<id>"). */
+    toolId: String = "",
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -304,7 +311,10 @@ fun ConversionConfigScreen(
         },
         onClearError = viewModel::clearError,
         onRemoveFiles = viewModel::removeSelectedFiles,
-        onReloadMetadata = viewModel::loadMetadata
+        onReloadMetadata = viewModel::loadMetadata,
+        toolId = toolId,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
     )
 
     if (activeCropItem != null) {
@@ -465,11 +475,24 @@ fun ConversionConfigScreenContent(
     onReloadMetadata: (Context, Uri) -> Unit = { _, _ -> },
     onTrimStartChanged: (String) -> Unit = {},
     onTrimEndChanged: (String) -> Unit = {},
-    onConvert: () -> Unit
+    onConvert: () -> Unit,
+    toolId: String = "",
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var showAdvancedSettings by remember { mutableStateOf(false) }
     val metaContext = LocalContext.current
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<id>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null && toolId.isNotBlank()) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-$toolId"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
 
     MorphScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -487,6 +510,7 @@ fun ConversionConfigScreenContent(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
+                .then(sharedModifier)
         ) {
             Column(
                 modifier = Modifier

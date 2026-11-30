@@ -56,6 +56,22 @@ class MainViewModel @Inject constructor(
                 initialValue = com.morphdrop.app.domain.model.AppThemeStyle.NEO_BRUTALIST
             )
 
+    /** Haptics on taps and buttons (Settings > Feedback, on by default). */
+    val hapticsEnabled: StateFlow<Boolean> = settingsRepository.hapticsEnabled
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = true
+        )
+
+    /** Short tick sound on taps (Settings > Feedback, off by default). */
+    val soundEnabled: StateFlow<Boolean> = settingsRepository.soundEnabled
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
+        )
+
     /** Last PDF opened in the viewer + page, for the Home continue-reading card. */
     val lastOpenedPdf: StateFlow<com.morphdrop.app.domain.model.LastOpenedPdf?> =
         settingsRepository.lastOpenedPdf

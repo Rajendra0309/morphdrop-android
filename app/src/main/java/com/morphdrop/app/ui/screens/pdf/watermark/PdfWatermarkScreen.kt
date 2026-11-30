@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,7 +117,9 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
 fun PdfWatermarkScreen(
     initialUri: Uri? = null,
     onNavigateBack: () -> Unit,
-    viewModel: PdfWatermarkViewModel = hiltViewModel()
+    viewModel: PdfWatermarkViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -238,7 +242,9 @@ fun PdfWatermarkScreen(
                 },
                 onUpdateConfig = viewModel::updateConfig,
                 onCustomRangeChanged = viewModel::onCustomRangeTextChanged,
-                onApplyWatermark = viewModel::applyWatermark
+                onApplyWatermark = viewModel::applyWatermark,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
             )
         }
     }
@@ -253,8 +259,21 @@ fun PdfWatermarkContent(
     onPickImageClick: () -> Unit = {},
     onUpdateConfig: ((WatermarkConfig) -> WatermarkConfig) -> Unit = {},
     onCustomRangeChanged: (String) -> Unit = {},
-    onApplyWatermark: () -> Unit = {}
+    onApplyWatermark: () -> Unit = {},
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-watermark_pdf"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val scrollState = rememberScrollState()
 
@@ -275,6 +294,7 @@ fun PdfWatermarkContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .imePadding()
         ) {
             Column(

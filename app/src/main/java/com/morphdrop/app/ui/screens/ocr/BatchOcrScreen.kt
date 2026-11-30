@@ -1,6 +1,8 @@
 package com.morphdrop.app.ui.screens.ocr
 
 import android.content.ClipData
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
@@ -102,7 +104,9 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
 @Composable
 fun BatchOcrScreen(
     onNavigateBack: () -> Unit,
-    viewModel: BatchOcrViewModel = hiltViewModel()
+    viewModel: BatchOcrViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -144,7 +148,9 @@ fun BatchOcrScreen(
         onCopyAll = { viewModel.copyAllToClipboard(context) },
         onSaveSingleTxt = { viewModel.saveAsSingleTxt(context) },
         onSaveSeparateFiles = { viewModel.saveAsSeparateFiles(context) },
-        onShareAll = { viewModel.shareAll(context) }
+        onShareAll = { viewModel.shareAll(context) },
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
     )
 }
 
@@ -165,8 +171,21 @@ fun BatchOcrScreenContent(
     onCopyAll: () -> Unit,
     onSaveSingleTxt: () -> Unit,
     onSaveSeparateFiles: () -> Unit,
-    onShareAll: () -> Unit
+    onShareAll: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-batch_ocr"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val context = LocalContext.current
 
     Scaffold(
@@ -185,6 +204,7 @@ fun BatchOcrScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

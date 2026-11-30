@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -105,7 +107,9 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
 fun PdfCompressScreen(
     initialUri: Uri? = null,
     onNavigateBack: () -> Unit,
-    viewModel: PdfCompressViewModel = hiltViewModel()
+    viewModel: PdfCompressViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -240,7 +244,9 @@ fun PdfCompressScreen(
                 onSetTargetSizeInput = viewModel::setTargetSizeInput,
                 onSetTargetSizeUnit = viewModel::setTargetSizeUnit,
                 onApplyPreset = viewModel::applyPreset,
-                onCompressPdf = viewModel::compressPdf
+                onCompressPdf = viewModel::compressPdf,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
             )
         }
     }
@@ -258,8 +264,21 @@ fun PdfCompressContent(
     onSetTargetSizeInput: (String) -> Unit = {},
     onSetTargetSizeUnit: (Boolean) -> Unit = {},
     onApplyPreset: (Float) -> Unit = {},
-    onCompressPdf: () -> Unit = {}
+    onCompressPdf: () -> Unit = {},
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-compress_pdf"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val scrollState = rememberScrollState()
 
@@ -280,6 +299,7 @@ fun PdfCompressContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .imePadding()
         ) {
             Column(

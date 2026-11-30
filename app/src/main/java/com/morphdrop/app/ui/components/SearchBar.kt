@@ -115,10 +115,12 @@ private fun BrutalistSearchBar(
     // in the navbar. Dark theme flips to the darker lemon, same as the
     // drop zone's inversion.
     val isDark = scheme.surface.luminance() < 0.5f
+    // 4dp hard shadow — the same as the navbar pill and the tool
+    // cards, so the bar's shadow matches the pill exactly.
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .hardShadow(shape, offset = 3.dp, color = MaterialTheme.brutalistShadowColor),
+            .hardShadow(shape, offset = 4.dp, color = MaterialTheme.brutalistShadowColor),
         shape = shape,
         color = if (highlighted) {
             if (isDark) BrutalistLemonDark else BrutalistLemonLight
@@ -196,6 +198,12 @@ private fun LegacySearchBar(
     highlighted: Boolean = false,
     focusRequester: FocusRequester = remember { FocusRequester() }
 ) {
+    // The M3 bar draws its OWN shadow (SearchBarDefaults shadow
+    // elevation) — adding a second shadow on the modifier stacked on
+    // top of it, which is why the bar's shadow looked heavier and
+    // dirtier than the navbar pill's single 4dp. So the 4dp comes from
+    // the bar's own shadowElevation instead: one shadow, matching the
+    // pill exactly.
     SearchBar(
         inputField = {
             SearchBarDefaults.InputField(
@@ -238,6 +246,7 @@ private fun LegacySearchBar(
         },
         expanded = active,
         onExpandedChange = onActiveChange,
+        shadowElevation = 4.dp,
         modifier = modifier.fillMaxWidth(),
         colors = SearchBarDefaults.colors(
             containerColor = if (highlighted) {

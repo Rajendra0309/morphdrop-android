@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -108,7 +110,9 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
 fun PdfPageNumbersScreen(
     initialUri: Uri? = null,
     onNavigateBack: () -> Unit,
-    viewModel: PdfPageNumbersViewModel = hiltViewModel()
+    viewModel: PdfPageNumbersViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -219,7 +223,9 @@ fun PdfPageNumbersScreen(
                 onSetActivePreviewTab = viewModel::setActivePreviewTab,
                 onUpdateConfig = viewModel::updateConfig,
                 onCustomRangeChanged = viewModel::onCustomRangeTextChanged,
-                onApplyPageNumbers = viewModel::applyPageNumbers
+                onApplyPageNumbers = viewModel::applyPageNumbers,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
             )
         }
     }
@@ -234,8 +240,21 @@ fun PdfPageNumbersContent(
     onSetActivePreviewTab: (Int) -> Unit = {},
     onUpdateConfig: ((PageNumberConfig) -> PageNumberConfig) -> Unit = {},
     onCustomRangeChanged: (String) -> Unit = {},
-    onApplyPageNumbers: () -> Unit = {}
+    onApplyPageNumbers: () -> Unit = {},
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-page_numbers_pdf"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val scrollState = rememberScrollState()
 
@@ -256,6 +275,7 @@ fun PdfPageNumbersContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .imePadding()
         ) {
             Column(

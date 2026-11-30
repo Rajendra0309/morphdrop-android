@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,7 +103,9 @@ import androidx.compose.foundation.BorderStroke
 fun OcrScreen(
     onNavigateBack: () -> Unit,
     onNavigateToBatchOcr: () -> Unit = {},
-    viewModel: OcrViewModel = hiltViewModel()
+    viewModel: OcrViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -144,7 +148,9 @@ fun OcrScreen(
         onStartExtraction = { viewModel.startExtraction() },
         onCopyToClipboard = { viewModel.copyToClipboard(context) },
         onOpenSaveFileNameDialog = { viewModel.openSaveFileNameDialog() },
-        onShareText = { viewModel.shareText(context) }
+        onShareText = { viewModel.shareText(context) },
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
     )
 }
 
@@ -165,8 +171,21 @@ fun OcrScreenContent(
     onStartExtraction: () -> Unit,
     onCopyToClipboard: () -> Unit,
     onOpenSaveFileNameDialog: () -> Unit,
-    onShareText: () -> Unit
+    onShareText: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-ocr_text_extractor"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -182,6 +201,7 @@ fun OcrScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)

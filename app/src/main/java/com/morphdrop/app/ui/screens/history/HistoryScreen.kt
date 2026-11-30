@@ -247,8 +247,10 @@ fun HistoryScreenContent(
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
+    var showDeleteSelectedDialog by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
     var snackbarJob by remember { mutableStateOf<Job?>(null) }
 
     /** Non-empty selection = selection mode (multi-select bulk delete). */
@@ -286,9 +288,57 @@ fun HistoryScreenContent(
         )
     }
 
+    if (showDeleteSelectedDialog) {
+        AlertDialog(
+            modifier = Modifier.then(
+                if (isNeoBrutalist) Modifier.border(
+                    BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    RoundedCornerShape(24.dp)
+                ) else Modifier
+            ),
+            shape = if (isNeoBrutalist) RoundedCornerShape(24.dp) else RoundedCornerShape(28.dp),
+            containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                             else MaterialTheme.colorScheme.surfaceContainerHigh,
+            onDismissRequest = { showDeleteSelectedDialog = false },
+            title = { Text("Delete ${selectedIds.size} selected") },
+            text = { Text("Delete ${selectedIds.size} selected history logs? This cannot be undone.") },
+            confirmButton = {
+                MorphButton(
+                    text = "Delete",
+                    onClick = {
+                        showDeleteSelectedDialog = false
+                        coroutineScope.launch {
+                            val deleted = onDeleteSelected(historyList)
+                            if (deleted.isNotEmpty()) {
+                                val result = snackbarHostState.showSnackbar(
+                                    message = "${deleted.size} deleted",
+                                    actionLabel = "Undo",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    onRestoreItems(deleted)
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        message = "Items restored",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    variant = MorphButtonVariant.Destructive
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteSelectedDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -400,28 +450,11 @@ fun HistoryScreenContent(
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
-                        // Delete selected
+                        // Delete selected — asks first, like the single-log
+                        // delete does; the dialog runs the same delete +
+                        // snackbar-Undo flow on confirm.
                         IconButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    val deleted = onDeleteSelected(historyList)
-                                    if (deleted.isNotEmpty()) {
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = "${deleted.size} deleted",
-                                            actionLabel = "Undo",
-                                            duration = SnackbarDuration.Short
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            onRestoreItems(deleted)
-                                            snackbarHostState.currentSnackbarData?.dismiss()
-                                            snackbarHostState.showSnackbar(
-                                                message = "Items restored",
-                                                duration = SnackbarDuration.Short
-                                            )
-                                        }
-                                    }
-                                }
-                            },
+                            onClick = { showDeleteSelectedDialog = true },
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
@@ -523,36 +556,41 @@ fun HistoryScreenContent(
             ) {
                 // No search bar up here any more: search lives in the
                 // bottom bar, opened from the button beside the navbar.
-                // Filter chips: All / PDF / Images / Excel
-                item {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-                    ) {
-                        items(HistoryFilter.entries) { chipFilter ->
-                            // Same chip as Home, so both screens match:
-                            // brutalist pill under Neo-Brutalist, plain
-                            // M3 chip under System (gating is inside it).
-                            BrutalistFilterChip(
-                                selected = filter == chipFilter,
-                                onClick = { onFilterChange(chipFilter) },
-                                label = chipFilter.label,
-                                leadingIcon = if (filter == chipFilter) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else null
-                            )
+                // Filter chips: All / PDF / Images / Excel — hidden when
+                // the history is truly empty (nothing to filter); they
+                // stay while a filter/search is active, so the user can
+                // switch back from the "No matching history" state.
+                val isFiltering = searchQuery.isNotEmpty() || filter != HistoryFilter.ALL
+                if (historyList.isNotEmpty() || isFiltering) {
+                    item {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                        ) {
+                            items(HistoryFilter.entries) { chipFilter ->
+                                // Same chip as Home, so both screens match:
+                                // brutalist pill under Neo-Brutalist, plain
+                                // M3 chip under System (gating is inside it).
+                                BrutalistFilterChip(
+                                    selected = filter == chipFilter,
+                                    onClick = { onFilterChange(chipFilter) },
+                                    label = chipFilter.label,
+                                    leadingIcon = if (filter == chipFilter) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null
+                                )
+                            }
                         }
                     }
                 }
 
-                val isFiltering = searchQuery.isNotEmpty() || filter != HistoryFilter.ALL
                 if (historyList.isEmpty() && isFiltering) {
                     item {
                         EmptyState(

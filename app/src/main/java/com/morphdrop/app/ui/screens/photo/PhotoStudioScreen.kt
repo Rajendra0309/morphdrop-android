@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +88,9 @@ import com.morphdrop.app.ui.theme.isNeoBrutalist
 @Composable
 fun PhotoStudioScreen(
     onNavigateBack: () -> Unit,
-    viewModel: PhotoStudioViewModel = hiltViewModel()
+    viewModel: PhotoStudioViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -205,7 +209,9 @@ fun PhotoStudioScreen(
                 onFillFrameChange = viewModel::setFillFrame,
                 onBackgroundChange = viewModel::setBackground,
                 onSizeLimitChange = viewModel::setSizeLimit,
-                onCustomSizeKbChange = viewModel::setCustomSizeKb
+                onCustomSizeKbChange = viewModel::setCustomSizeKb,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
             )
         }
     }
@@ -225,8 +231,21 @@ private fun PhotoStudioContent(
     onFillFrameChange: (Boolean) -> Unit,
     onBackgroundChange: (Int) -> Unit,
     onSizeLimitChange: (Int) -> Unit,
-    onCustomSizeKbChange: (String) -> Unit
+    onCustomSizeKbChange: (String) -> Unit,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-photo_studio"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val scrollState = rememberScrollState()
 
@@ -283,6 +302,7 @@ private fun PhotoStudioContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .imePadding()
                 .padding(horizontal = 16.dp)
                 .verticalScroll(scrollState),

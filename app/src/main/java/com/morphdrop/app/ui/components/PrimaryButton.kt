@@ -32,6 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.utils.rememberHapticHelper
+import com.morphdrop.app.ui.utils.rememberSoundHelper
 
 @Composable
 fun PrimaryButton(
@@ -43,6 +44,7 @@ fun PrimaryButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val haptic = rememberHapticHelper()
+    val sound = rememberSoundHelper()
     // Press feedback: sink + shadow compress under Neo-Brutalist,
     // 0.97 scale under System (same shared helper as MorphButton).
     val pressAmount by rememberPressAmount(interactionSource, enabled)
@@ -80,6 +82,7 @@ fun PrimaryButton(
             indication = ripple(color = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant),
             onClick = {
                 haptic.click()
+                sound.tick()
                 onClick()
             }
         )

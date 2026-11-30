@@ -198,6 +198,18 @@ fun HistoryDetailScreenContent(
                 }
             } else Modifier
 
+            // "Convert Again" opens the same tool's config screen, so the
+            // button carries the tool's shared key — the config zooms in
+            // from this button and back out to it on back press.
+            val convertAgainSharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null && state.reRunToolId != null) {
+                with(sharedTransitionScope) {
+                    Modifier.sharedBounds(
+                        rememberSharedContentState(key = "tool-${state.reRunToolId}"),
+                        animatedVisibilityScope = animatedVisibilityScope
+                    )
+                }
+            } else Modifier
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -379,7 +391,7 @@ fun HistoryDetailScreenContent(
                             onClick = { onConvertAgain(state.reRunToolId, state.reRunUriArg) },
                             variant = MorphButtonVariant.Secondary,
                             leadingIcon = Icons.Default.Refresh,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().then(convertAgainSharedModifier)
                         )
                     }
 

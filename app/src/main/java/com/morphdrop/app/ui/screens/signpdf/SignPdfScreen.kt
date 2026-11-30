@@ -1,6 +1,8 @@
 package com.morphdrop.app.ui.screens.signpdf
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -78,8 +80,21 @@ import androidx.compose.foundation.gestures.detectDragGestures
 fun SignPdfScreen(
     onNavigateBack: () -> Unit,
     onNavigateToProcessing: (conversionTypeId: String, workId: String) -> Unit = { _, _ -> },
-    viewModel: SignPdfViewModel = hiltViewModel()
+    viewModel: SignPdfViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-sign_pdf"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showDrawPad by remember { mutableStateOf(false) }
 
@@ -117,6 +132,7 @@ fun SignPdfScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)

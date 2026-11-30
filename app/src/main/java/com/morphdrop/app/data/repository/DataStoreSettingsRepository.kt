@@ -46,6 +46,8 @@ class DataStoreSettingsRepository @Inject constructor(
         val SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
         val LAST_SEEN_APP_VERSION = stringPreferencesKey("last_seen_app_version")
         val DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val LAST_PDF_URI = stringPreferencesKey("last_pdf_uri")
         val LAST_PDF_PAGE = intPreferencesKey("last_pdf_page")
         val LAST_PDF_TIMESTAMP = longPreferencesKey("last_pdf_timestamp")
@@ -236,6 +238,32 @@ class DataStoreSettingsRepository @Inject constructor(
     override suspend fun setDynamicColorEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.DYNAMIC_COLOR_ENABLED] = enabled
+        }
+    }
+
+    /**
+     * Haptics: light vibration on taps and buttons. Defaults to true.
+     */
+    override val hapticsEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.HAPTICS_ENABLED] ?: true
+    }
+
+    override suspend fun setHapticsEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.HAPTICS_ENABLED] = enabled
+        }
+    }
+
+    /**
+     * Sound: a short tick on taps, never a tune. Defaults to false.
+     */
+    override val soundEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.SOUND_ENABLED] ?: false
+    }
+
+    override suspend fun setSoundEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.SOUND_ENABLED] = enabled
         }
     }
 

@@ -113,13 +113,15 @@ class PdfViewerActivity : ComponentActivity() {
             val themeMode by mainViewModel.themeMode.collectAsState()
             val dynamicColorEnabled by mainViewModel.dynamicColorEnabled.collectAsState()
             val appThemeStyle by mainViewModel.appThemeStyle.collectAsState()
+            val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsState()
+            val soundEnabled by mainViewModel.soundEnabled.collectAsState()
             val isDarkMode = when (themeMode) {
                 com.morphdrop.app.domain.model.ThemeMode.DARK -> true
                 com.morphdrop.app.domain.model.ThemeMode.LIGHT -> false
                 com.morphdrop.app.domain.model.ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
             }
 
-            MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled, appThemeStyle = appThemeStyle) {
+            MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled, appThemeStyle = appThemeStyle, hapticsEnabled = hapticsEnabled, soundEnabled = soundEnabled) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
