@@ -16,7 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -51,13 +50,18 @@ fun WhatsNewDialog(
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .fillMaxHeight(0.85f)
-                    .clip(RoundedCornerShape(28.dp))
                     .then(
                         if (isNeoBrutalist) Modifier.hardShadow(
                             RoundedCornerShape(28.dp),
                             color = MaterialTheme.brutalistShadowColor
                         ) else Modifier
                     ),
+                // The shape is set here (not via a clip modifier):
+                // the border follows this shape, and the clip used to
+                // sit in front of the hard shadow, cutting the shadow
+                // off and leaving the border's corners mismatched
+                // against the dialog's outline.
+                shape = RoundedCornerShape(28.dp),
                 color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
                         else MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = if (isNeoBrutalist) 0.dp else 6.dp,

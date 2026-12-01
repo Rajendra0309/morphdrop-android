@@ -9,6 +9,7 @@ import android.view.View
 import android.view.animation.AnticipateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -674,16 +675,40 @@ class MainActivity : ComponentActivity() {
                                 else -> 2
                             }
 
+                            // Tab switches always reset to Home as the
+                            // root: the stack is [Home] or [Home, Tab], so
+                            // Back from History/Settings lands on Home and
+                            // Back from Home exits — never a reverse walk
+                            // through the tabs. Pop up to Home itself, not
+                            // to the graph's start destination: on a fresh
+                            // install the graph starts at Welcome (popped
+                            // after onboarding, so it is no longer in the
+                            // stack and the pop silently did nothing,
+                            // letting every tab push and accumulate).
                             val onTopLevelNavigate: (String) -> Unit = { route ->
                                 if (currentRoute != route) {
                                     navController.navigate(route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
+                                        popUpTo(Screen.Home.route) {
                                             saveState = true
                                         }
                                         launchSingleTop = true
                                         restoreState = true
                                     }
                                 }
+                            }
+
+                            // Safety net for the same flow: if the stack
+                            // ever holds extra entries above a tab, Back
+                            // from History/Settings still goes straight to
+                            // Home. Dialogs keep their own back handling
+                            // (they dismiss first), so this stays off
+                            // while one is showing.
+                            BackHandler(
+                                enabled = (currentRoute == Screen.History.route ||
+                                    currentRoute == Screen.Settings.route) &&
+                                    updateInfo == null && whatsNewInfo == null
+                            ) {
+                                onTopLevelNavigate(Screen.Home.route)
                             }
 
                             Row(modifier = Modifier.fillMaxSize()) {

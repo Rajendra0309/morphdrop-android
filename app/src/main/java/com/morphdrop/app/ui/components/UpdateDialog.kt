@@ -76,13 +76,19 @@ fun UpdateDialog(
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .fillMaxHeight(0.85f)
-                    .clip(RoundedCornerShape(28.dp))
                     .then(
                         if (isNeoBrutalist) Modifier.hardShadow(
                             RoundedCornerShape(28.dp),
                             color = MaterialTheme.brutalistShadowColor
                         ) else Modifier
                     ),
+                // The shape is set here (not via a clip modifier):
+                // the border follows this shape, and the clip used to
+                // sit in front of the hard shadow, cutting the shadow
+                // off and leaving the border's corners mismatched
+                // against the dialog's outline. (Same fix as
+                // WhatsNewDialog.)
+                shape = RoundedCornerShape(28.dp),
                 color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
                         else MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = if (isNeoBrutalist) 0.dp else 6.dp,

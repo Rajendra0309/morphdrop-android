@@ -815,29 +815,85 @@ fun HomeScreenContent(
                         }
                         if (!favoritesCollapsed) {
                             item(key = "favorites-rail", span = { GridItemSpan(maxLineSpan) }) {
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    contentPadding = PaddingValues(vertical = 4.dp)
-                                ) {
-                                    items(favoriteTypes.take(6), key = { it.id }) { item ->
-                                        ConversionCard(
-                                            conversionType = item,
-                                            onClick = { onNavigateToConfig(item.id) },
-                                            onLongClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                toolInfoType = item
-                                            },
-                                            onFavoriteToggle = { onToggleFavorite(item.id) },
-                                            modifier = Modifier.width(170.dp).animateItem(),
-                                            isCompact = true
-                                        )
-                                    }
-                                    if (favoriteTypes.size > 6) {
-                                        item {
-                                            FavoritesSeeAllCard(
-                                                count = favoriteTypes.size,
-                                                onClick = { selectedFilter = HomeFilter.FAVORITES }
+                                // The same edge fade the filter chips
+                                // have: cards scrolling off an end fade
+                                // out instead of being sliced. The 28dp
+                                // end padding keeps the last card out
+                                // from under the right fade. Drawn with
+                                // drawWithContent (not overlay Boxes):
+                                // an overlay Box's fillMaxHeight() has
+                                // no height to fill inside a grid item
+                                // (unbounded height), so it measured 0dp
+                                // and the fade was invisible.
+                                val favoritesListState = rememberLazyListState()
+                                val railBackground = MaterialTheme.colorScheme.background
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .drawWithContent {
+                                            drawContent()
+                                            val fadeWidthPx = 28.dp.toPx()
+                                            // Fade at the right edge: a
+                                            // hint the rail scrolls.
+                                            drawRect(
+                                                brush = Brush.horizontalGradient(
+                                                    colors = listOf(
+                                                        Color.Transparent,
+                                                        railBackground
+                                                    ),
+                                                    startX = size.width - fadeWidthPx,
+                                                    endX = size.width
+                                                ),
+                                                topLeft = Offset(size.width - fadeWidthPx, 0f),
+                                                size = Size(fadeWidthPx, size.height)
                                             )
+                                            // Fade at the left edge, shown
+                                            // only once the rail has moved,
+                                            // so the first card is never
+                                            // dimmed at rest.
+                                            if (favoritesListState.firstVisibleItemIndex > 0 ||
+                                                favoritesListState.firstVisibleItemScrollOffset > 0
+                                            ) {
+                                                drawRect(
+                                                    brush = Brush.horizontalGradient(
+                                                        colors = listOf(
+                                                            railBackground,
+                                                            Color.Transparent
+                                                        ),
+                                                        startX = 0f,
+                                                        endX = fadeWidthPx
+                                                    ),
+                                                    topLeft = Offset(0f, 0f),
+                                                    size = Size(fadeWidthPx, size.height)
+                                                )
+                                            }
+                                        }
+                                ) {
+                                    LazyRow(
+                                        state = favoritesListState,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        contentPadding = PaddingValues(start = 0.dp, top = 4.dp, end = 28.dp, bottom = 4.dp)
+                                    ) {
+                                        items(favoriteTypes.take(6), key = { it.id }) { item ->
+                                            ConversionCard(
+                                                conversionType = item,
+                                                onClick = { onNavigateToConfig(item.id) },
+                                                onLongClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    toolInfoType = item
+                                                },
+                                                onFavoriteToggle = { onToggleFavorite(item.id) },
+                                                modifier = Modifier.width(170.dp).animateItem(),
+                                                isCompact = true
+                                            )
+                                        }
+                                        if (favoriteTypes.size > 6) {
+                                            item {
+                                                FavoritesSeeAllCard(
+                                                    count = favoriteTypes.size,
+                                                    onClick = { selectedFilter = HomeFilter.FAVORITES }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1217,7 +1273,11 @@ fun HomeScreenContent(
                         .padding(
                             start = 16.dp,
                             end = 16.dp,
-                            bottom = if (imeVisible) 8.dp else 96.dp
+                            // With the navigation rail (landscape /
+                            // tablet) there is no bottom pill to clear,
+                            // so the bar sits 16dp above the bottom
+                            // instead of floating 96dp up over the cards.
+                            bottom = if (imeVisible) 8.dp else if (hasNavigationRail) 16.dp else 96.dp
                         )
                 )
             }

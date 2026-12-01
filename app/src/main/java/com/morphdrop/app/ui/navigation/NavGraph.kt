@@ -172,7 +172,11 @@ fun NavGraph(
                 onOpenRoute = { route -> navController.navigate(route) },
                 onNavigate = { route ->
                     navController.navigate(route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
+                        // Pop up to Home itself (see MainActivity):
+                        // the graph's start is Welcome on a fresh
+                        // install, and it is gone from the stack after
+                        // onboarding, so popping to it did nothing.
+                        popUpTo(Screen.Home.route) {
                             saveState = true
                         }
                         launchSingleTop = true

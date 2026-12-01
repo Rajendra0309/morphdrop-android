@@ -702,7 +702,11 @@ fun HistoryScreenContent(
                         .padding(
                             start = 16.dp,
                             end = 16.dp,
-                            bottom = if (imeVisible) 8.dp else 96.dp
+                            // With the navigation rail (landscape /
+                            // tablet) there is no bottom pill to clear,
+                            // so the bar sits 16dp above the bottom
+                            // instead of floating 96dp up over the list.
+                            bottom = if (imeVisible) 8.dp else if (isExpanded) 16.dp else 96.dp
                         )
                         // Edge-to-edge: the window does not resize for the
                         // keyboard, and this plain Scaffold has no
