@@ -20,13 +20,11 @@ class SettingsViewModelTest {
         val appThemeStyleFlow = MutableStateFlow(AppThemeStyle.NEO_BRUTALIST)
         val folderFlow = MutableStateFlow("Downloads/MorphDrop")
         val hapticsFlow = MutableStateFlow(true)
-        val soundFlow = MutableStateFlow(false)
 
         override val themeMode: Flow<ThemeMode> = themeFlow
         override val appThemeStyle: Flow<AppThemeStyle> = appThemeStyleFlow
         override val outputFolderName: Flow<String> = folderFlow
         override val hapticsEnabled: Flow<Boolean> = hapticsFlow
-        override val soundEnabled: Flow<Boolean> = soundFlow
         override val hasSeenWelcome: Flow<Boolean> = MutableStateFlow(true)
         override val lastUpdateCheck: Flow<Long> = MutableStateFlow(0L)
         override val readingMode: Flow<ReadingMode> = MutableStateFlow(ReadingMode.DEFAULT)
@@ -73,9 +71,6 @@ class SettingsViewModelTest {
         override suspend fun setHapticsEnabled(enabled: Boolean) {
             hapticsFlow.value = enabled
         }
-        override suspend fun setSoundEnabled(enabled: Boolean) {
-            soundFlow.value = enabled
-        }
         override suspend fun saveLastOpenedPdf(
             uri: String,
             page: Int,
@@ -95,9 +90,8 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.SYSTEM, state.themeMode)
         assertEquals("Downloads/MorphDrop", state.defaultOutputDirectory)
         assertEquals("0 B", state.cacheSizeFormatted)
-        // Feedback defaults: haptics on, sound off.
+        // Feedback default: haptics on.
         assertTrue(state.hapticsEnabled)
-        assertFalse(state.soundEnabled)
     }
 
     @Test
@@ -107,10 +101,6 @@ class SettingsViewModelTest {
         assertTrue(repo.hapticsFlow.value)
         repo.setHapticsEnabled(false)
         assertFalse(repo.hapticsFlow.value)
-
-        assertFalse(repo.soundFlow.value)
-        repo.setSoundEnabled(true)
-        assertTrue(repo.soundFlow.value)
     }
 
     @Test

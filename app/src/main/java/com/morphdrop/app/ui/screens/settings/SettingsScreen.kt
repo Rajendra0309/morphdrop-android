@@ -7,6 +7,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -80,7 +81,6 @@ fun SettingsScreen(
         onSetAppThemeStyle = viewModel::setAppThemeStyle,
         onSetDynamicColorEnabled = viewModel::setDynamicColorEnabled,
         onSetHapticsEnabled = viewModel::setHapticsEnabled,
-        onSetSoundEnabled = viewModel::setSoundEnabled,
         onClearCache = {
             viewModel.clearCache(context)
             Toast.makeText(context, "Cache cleared successfully", Toast.LENGTH_SHORT).show()
@@ -122,7 +122,6 @@ fun SettingsScreenContent(
     onSetAppThemeStyle: (AppThemeStyle) -> Unit,
     onSetDynamicColorEnabled: (Boolean) -> Unit,
     onSetHapticsEnabled: (Boolean) -> Unit,
-    onSetSoundEnabled: (Boolean) -> Unit,
     onClearCache: () -> Unit,
     onOutputFolderChange: (String) -> Unit,
     onCheckForUpdates: () -> Unit,
@@ -825,10 +824,10 @@ fun SettingsScreenContent(
                 }
             }
 
-            // Feedback Section — haptics + sound, two separate toggles.
-            // Haptics on by default, sound off: a short tick only, never
-            // a tune. The switches write straight to DataStore; the
-            // helpers read the values back through the theme locals.
+            // Feedback Section — haptics only, a single on/off toggle.
+            // Haptics on by default: a light vibration on taps and
+            // buttons. The switch writes straight to DataStore; the
+            // helpers read the value back through the theme local.
             SettingsSection(title = "Feedback") {
                 SettingsItem(
                     title = "Haptics",
@@ -845,25 +844,6 @@ fun SettingsScreenContent(
                     onClick = { onSetHapticsEnabled(!state.hapticsEnabled) }
                 )
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
-
-                SettingsItem(
-                    title = "Sound",
-                    description = "Short tick on taps — off by default",
-                    icon = Icons.Default.VolumeUp,
-                    containerColor = if (isDark) Color(0xFF00BCD4).copy(alpha = 0.20f) else Color(0xFFE0F7FA),
-                    contentColor = if (isDark) Color(0xFF4DD0E1) else Color(0xFF00838F),
-                    trailingContent = {
-                        Switch(
-                            checked = state.soundEnabled,
-                            onCheckedChange = onSetSoundEnabled
-                        )
-                    },
-                    onClick = { onSetSoundEnabled(!state.soundEnabled) }
-                )
             }
 
             // General & Storage Section
@@ -1236,9 +1216,13 @@ private fun SwipeableSegmentedControl(
                     ((fingerXPx - padPx) / stepPx).roundToInt().coerceIn(0, count - 1)
                 } else selectedIndex
             }
+            // While dragging the thumb rides the finger exactly (snap
+            // spec, no lag); on release it glides to the segment it
+            // settled on.
+            val thumbSpec = if (isDragging) snap<Float>() else tween<Float>(250, easing = FastOutSlowInEasing)
             val thumbX by animateFloatAsState(
-                targetValue = padPx + currentIndex * stepPx,
-                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                targetValue = if (isDragging) fingerXPx else padPx + currentIndex * stepPx,
+                animationSpec = thumbSpec,
                 label = "thumbX"
             )
             val dragState = remember(stepPx) {
@@ -1400,7 +1384,6 @@ fun SettingsScreenLightPreview() {
             onSetAppThemeStyle = {},
             onSetDynamicColorEnabled = {},
             onSetHapticsEnabled = {},
-            onSetSoundEnabled = {},
             onClearCache = {},
             onOutputFolderChange = {},
             onCheckForUpdates = {},
@@ -1425,7 +1408,6 @@ fun SettingsScreenDarkPreview() {
             onSetAppThemeStyle = {},
             onSetDynamicColorEnabled = {},
             onSetHapticsEnabled = {},
-            onSetSoundEnabled = {},
             onClearCache = {},
             onOutputFolderChange = {},
             onCheckForUpdates = {},

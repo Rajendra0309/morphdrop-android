@@ -29,9 +29,6 @@ interface SettingsRepository {
     /** Light vibration on taps and buttons. Defaults to true. */
     val hapticsEnabled: Flow<Boolean>
 
-    /** Short tick sound on taps. Defaults to false — never a tune. */
-    val soundEnabled: Flow<Boolean>
-
     /** Last PDF opened in the viewer + page, for the Home continue-reading card. */
     val lastOpenedPdf: Flow<LastOpenedPdf?>
 
@@ -55,7 +52,6 @@ interface SettingsRepository {
     suspend fun setLastSeenAppVersion(version: String)
     suspend fun setDynamicColorEnabled(enabled: Boolean)
     suspend fun setHapticsEnabled(enabled: Boolean)
-    suspend fun setSoundEnabled(enabled: Boolean)
     suspend fun saveLastOpenedPdf(
         uri: String,
         page: Int,

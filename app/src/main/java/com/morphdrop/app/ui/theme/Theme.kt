@@ -21,7 +21,6 @@ import androidx.core.view.WindowCompat
 import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.isBrutalistStyle
 import com.morphdrop.app.ui.utils.LocalHapticsEnabled
-import com.morphdrop.app.ui.utils.LocalSoundEnabled
 
 private val EmberLightColorScheme = lightColorScheme(
     primary = EmberPrimaryLight,
@@ -126,11 +125,10 @@ fun MorphDropTheme(
     // style — the Neo-Brutalist style is a fixed palette by design.
     dynamicColor: Boolean = false,
     appThemeStyle: AppThemeStyle = AppThemeStyle.NEO_BRUTALIST,
-    // Feedback toggles (Settings > Feedback): haptics on by default,
-    // sound off. The defaults match the repository defaults, so previews
-    // — which pass nothing — behave like a fresh install.
+    // Feedback toggle (Settings > Feedback): haptics on by default.
+    // The default matches the repository default, so previews — which
+    // pass nothing — behave like a fresh install.
     hapticsEnabled: Boolean = true,
-    soundEnabled: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val resolved = resolveThemeScheme(
@@ -169,7 +167,6 @@ fun MorphDropTheme(
         LocalMorphColors provides if (darkTheme) darkMorphColors else lightMorphColors,
         LocalAppThemeStyle provides appThemeStyle,
         LocalHapticsEnabled provides hapticsEnabled,
-        LocalSoundEnabled provides soundEnabled
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

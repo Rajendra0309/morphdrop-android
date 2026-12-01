@@ -3,6 +3,7 @@ package com.morphdrop.app.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -99,48 +100,68 @@ fun MorphDropBottomNavigation(
     val searchPressAmount by rememberPressAmount(searchInteractionSource)
 
     // The pill's selected background is a thumb the user can HOLD and
-    // DRAG — the thumb shifts to whichever tab the finger moves near,
-    // like the iOS liquid-glass picker (and the Flipkart category strip
-    // he showed). Taps on the tabs still work. The tabs have different
+    // DRAG — the thumb rides the finger 1:1 while dragging (no lag),
+    // and snaps to the nearest tab on release, like the iOS liquid-glass
+    // picker. Taps on the tabs still work. The tabs have different
     // widths (the selected one shows a label), so each tab's position
-    // and width are measured and the thumb glides between them. The
-    // thumb is driven declaratively (animateFloatAsState on the tab it
-    // sits on) — no effect, no per-delta coroutine — so a fast drag
-    // can never leave it stuck on the wrong tab.
+    // and width are measured; the thumb stretches between them as it
+    // slides. The thumb is driven declaratively (animateFloatAsState):
+    // it snaps to the finger while dragging and glides on release, so
+    // a fast drag can never leave it stuck or trailing behind.
     val currentIndex = items.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
     val density = LocalDensity.current
+    // The inner Row's horizontal padding, in px. The tabs are measured
+    // relative to the Row, but the thumb is positioned relative to the
+    // outer Box, so a tab's x in Box coordinates is its x in the Row
+    // plus this padding. (Measured from screenshots: without it the
+    // thumb sat ~8dp left of the tab and the icon/text were off-centre
+    // inside the yellow thumb, the same on Home, History and Settings.)
+    val pillPaddingPx = with(density) { 8.dp.roundToPx() }
     // Measured (x, width) of each tab in px, relative to the pill.
     val tabRects = remember { mutableStateListOf(0f to 0f, 0f to 0f, 0f to 0f) }
     // The finger's x (px) while dragging, tracked synchronously in a
     // plain state — no coroutine per delta, so it never lags or sticks.
     var fingerXPx by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
-    // The tab the thumb sits on: the one under the finger while
-    // dragging, the settled selection otherwise. (A plain value, not a
-    // derived state, so it always reads the fresh currentIndex.)
+    // The thumb's width at a given x, interpolated between the widths
+    // of the two tabs its left edge is between — so it stretches and
+    // shrinks smoothly instead of jumping.
+    fun thumbWidthAt(x: Float): Float {
+        val rects = tabRects.toList()
+        if (rects.any { it.second <= 0f }) return 0f
+        val starts = rects.map { it.first }
+        val idx = starts.indexOfLast { it <= x }.coerceAtLeast(0)
+        return if (idx >= rects.lastIndex) rects.last().second else {
+            val f = ((x - starts[idx]) / (starts[idx + 1] - starts[idx])).coerceIn(0f, 1f)
+            rects[idx].second + (rects[idx + 1].second - rects[idx].second) * f
+        }
+    }
+    // The tab under the thumb's centre — the icon/text colours follow
+    // this while dragging, so they switch as the thumb crosses a tab.
+    // The centre uses the thumb's real (interpolated) width: using the
+    // settled tab's width instead biased the centre right and made the
+    // leftmost tab nearly unreachable from a swipe.
+    // (A plain value, so it always reads the fresh currentIndex.)
     val thumbTabIndex: Int = run {
         val rects = tabRects.toList()
         if (rects.any { it.second <= 0f }) currentIndex else if (isDragging) {
-            val refWidth = rects[currentIndex].second
-            val center = fingerXPx + refWidth / 2f
+            val center = fingerXPx + thumbWidthAt(fingerXPx) / 2f
             rects.indices.minByOrNull {
                 kotlin.math.abs((rects[it].first + rects[it].second / 2f) - center)
             } ?: currentIndex
         } else currentIndex
     }
-    // The thumb's target position and width, from the tab it sits on.
-    // It glides there and stays glued while a label expands or shrinks
-    // (a tab's x can move when an earlier tab's label opens or closes).
-    val thumbTargetX = tabRects.getOrNull(thumbTabIndex)?.first ?: 0f
-    val thumbTargetWidth = tabRects.getOrNull(thumbTabIndex)?.second ?: 0f
+    // While dragging the thumb rides the finger exactly (snap spec, no
+    // lag); on release it glides to the tab it settled on.
+    val thumbSpec = if (isDragging) snap<Float>() else tween<Float>(150, easing = FastOutSlowInEasing)
     val thumbX by animateFloatAsState(
-        targetValue = thumbTargetX,
-        animationSpec = tween(150, easing = FastOutSlowInEasing),
+        targetValue = if (isDragging) fingerXPx else tabRects.getOrNull(thumbTabIndex)?.first ?: 0f,
+        animationSpec = thumbSpec,
         label = "thumbX"
     )
     val thumbWidthPx by animateFloatAsState(
-        targetValue = thumbTargetWidth,
-        animationSpec = tween(150, easing = FastOutSlowInEasing),
+        targetValue = if (isDragging) thumbWidthAt(fingerXPx) else tabRects.getOrNull(thumbTabIndex)?.second ?: 0f,
+        animationSpec = thumbSpec,
         label = "thumbWidth"
     )
     val pillDragState = remember {
@@ -189,8 +210,7 @@ fun MorphDropBottomNavigation(
                         val target = run {
                             val rects = tabRects.toList()
                             if (rects.any { it.second <= 0f }) currentIndex else {
-                                val refWidth = rects[currentIndex].second
-                                val center = fingerXPx + refWidth / 2f
+                                val center = fingerXPx + thumbWidthAt(fingerXPx) / 2f
                                 rects.indices.minByOrNull {
                                     kotlin.math.abs((rects[it].first + rects[it].second / 2f) - center)
                                 } ?: currentIndex
@@ -259,7 +279,7 @@ fun MorphDropBottomNavigation(
                                 .defaultMinSize(minWidth = 48.dp)
                                 .clip(CircleShape)
                                 .onGloballyPositioned { coords ->
-                                    tabRects[i] = coords.boundsInParent().left to coords.size.width.toFloat()
+                                    tabRects[i] = coords.boundsInParent().left + pillPaddingPx to coords.size.width.toFloat()
                                 }
                                 .selectable(
                                     selected = isSelected,

@@ -64,14 +64,6 @@ class MainViewModel @Inject constructor(
             initialValue = true
         )
 
-    /** Short tick sound on taps (Settings > Feedback, off by default). */
-    val soundEnabled: StateFlow<Boolean> = settingsRepository.soundEnabled
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = false
-        )
-
     /** Last PDF opened in the viewer + page, for the Home continue-reading card. */
     val lastOpenedPdf: StateFlow<com.morphdrop.app.domain.model.LastOpenedPdf?> =
         settingsRepository.lastOpenedPdf

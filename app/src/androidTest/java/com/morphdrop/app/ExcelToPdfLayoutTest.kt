@@ -42,7 +42,6 @@ class ExcelToPdfLayoutTest {
         override val skippedUpdateVersion: Flow<String> = MutableStateFlow("")
         override val dynamicColorEnabled: Flow<Boolean> = MutableStateFlow(false)
         override val hapticsEnabled: Flow<Boolean> = MutableStateFlow(true)
-        override val soundEnabled: Flow<Boolean> = MutableStateFlow(false)
         override val lastSeenAppVersion: Flow<String> = MutableStateFlow("")
         override val lastOpenedPdf: Flow<com.morphdrop.app.domain.model.LastOpenedPdf?> = MutableStateFlow(null)
         override fun toolPreset(toolId: String): Flow<com.morphdrop.app.domain.model.ToolPreset?> = MutableStateFlow(null)
@@ -62,7 +61,6 @@ class ExcelToPdfLayoutTest {
         override suspend fun setSkippedUpdateVersion(version: String) {}
         override suspend fun setDynamicColorEnabled(enabled: Boolean) {}
         override suspend fun setHapticsEnabled(enabled: Boolean) {}
-        override suspend fun setSoundEnabled(enabled: Boolean) {}
         override suspend fun setLastSeenAppVersion(version: String) {}
         override suspend fun saveLastOpenedPdf(uri: String, page: Int, displayName: String, totalPages: Int) {}
         override suspend fun clearLastOpenedPdf() {}

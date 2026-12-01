@@ -41,7 +41,6 @@ import com.morphdrop.app.ui.theme.BrutalistRoseLight
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.utils.rememberHapticHelper
-import com.morphdrop.app.ui.utils.rememberSoundHelper
 
 /**
  * The one button component. Variants: Primary (filled, 56dp), Secondary
@@ -74,7 +73,6 @@ fun MorphButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
 ) {
     val haptic = rememberHapticHelper()
-    val sound = rememberSoundHelper()
     val brutalist = isNeoBrutalist
     val shape = if (brutalist) RoundedCornerShape(12.dp) else RoundedCornerShape(16.dp)
     val minHeight = if (variant == MorphButtonVariant.Primary) 56.dp else 48.dp
@@ -145,7 +143,6 @@ fun MorphButton(
     Surface(
         onClick = {
             haptic.click()
-            sound.tick()
             onClick()
         },
         enabled = enabled,
