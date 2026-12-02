@@ -24,7 +24,7 @@
     <color name="widget_preview_text_secondary">#755659</color>
     <color name="widget_preview_text_tertiary">#9B7A7D</color>
 
-    <!-- Material 3 App Shortcut Tokens (Red Brand Squircle + White Icons) -->
-    <color name="shortcut_icon_bg">#E53935</color>
-    <color name="shortcut_icon_fg">#FFFFFF</color>
+    <!-- Material 3 App Shortcut Tokens (Yellow Brand Squircle + Black Icons) -->
+    <color name="shortcut_icon_bg">#FBEC31</color>
+    <color name="shortcut_icon_fg">#000000</color>
 </resources>
