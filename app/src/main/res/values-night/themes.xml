@@ -12,9 +12,9 @@
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
         <!-- Background of the splash screen -->
-        <item name="windowSplashScreenBackground">@color/midnight_blue</item>
+        <item name="windowSplashScreenBackground">@color/splash_yellow</item>
         <!-- Icon to be shown in the center of the splash screen -->
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
         <!-- The theme to use after the splash screen is done -->
         <item name="postSplashScreenTheme">@style/Theme.MorphDrop</item>
     </style>
