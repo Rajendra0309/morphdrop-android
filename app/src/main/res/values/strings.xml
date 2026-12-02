@@ -23,4 +23,5 @@
     <string name="pdf_color_select_label">Select %1$s color</string>
     <string name="pdf_color_generic">Color</string>
     <string name="pdf_color_select_generic">Select color</string>
+    <string name="result_conversion_complete">Conversion complete</string>
 </resources>

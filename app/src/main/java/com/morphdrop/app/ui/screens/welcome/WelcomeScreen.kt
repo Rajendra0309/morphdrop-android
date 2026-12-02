@@ -101,8 +101,8 @@ fun WelcomeScreen(
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
                             .widthIn(max = 560.dp)
+                            .fillMaxWidth()
                             .padding(horizontal = 32.dp)
                             .padding(top = 8.dp, bottom = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -294,8 +294,8 @@ fun OnboardingPagerItem(page: OnboardingPage, isWide: Boolean) {
             val panelHeight = (maxHeight - 32.dp).coerceAtMost(420.dp).coerceAtLeast(160.dp)
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .widthIn(max = 900.dp)
+                    .fillMaxWidth()
                     .padding(horizontal = 32.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

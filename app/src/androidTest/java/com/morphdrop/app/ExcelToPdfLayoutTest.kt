@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ReadingMode
 import com.morphdrop.app.domain.model.ThemeMode
 import com.morphdrop.app.domain.repository.SettingsRepository
@@ -28,6 +29,7 @@ class ExcelToPdfLayoutTest {
 
     private class FakeSettingsRepo : SettingsRepository {
         override val themeMode: Flow<ThemeMode> = MutableStateFlow(ThemeMode.SYSTEM)
+        override val appThemeStyle: Flow<AppThemeStyle> = MutableStateFlow(AppThemeStyle.NEO_BRUTALIST)
         override val outputFolderName: Flow<String> = MutableStateFlow("MorphDropTest")
         override val hasSeenWelcome: Flow<Boolean> = MutableStateFlow(true)
         override val lastUpdateCheck: Flow<Long> = MutableStateFlow(0L)
@@ -47,6 +49,7 @@ class ExcelToPdfLayoutTest {
         override fun toolPreset(toolId: String): Flow<com.morphdrop.app.domain.model.ToolPreset?> = MutableStateFlow(null)
 
         override suspend fun setThemeMode(mode: ThemeMode) {}
+        override suspend fun setAppThemeStyle(style: AppThemeStyle) {}
         override suspend fun setOutputFolderName(name: String) {}
         override suspend fun setHasSeenWelcome(hasSeen: Boolean) {}
         override suspend fun setLastUpdateCheck(timestamp: Long) {}

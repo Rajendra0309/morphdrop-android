@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -129,11 +129,15 @@ fun MorphDropBottomNavigation(
     fun thumbWidthAt(x: Float): Float {
         val rects = tabRects.toList()
         if (rects.any { it.second <= 0f }) return 0f
-        val starts = rects.map { it.first }
-        val idx = starts.indexOfLast { it <= x }.coerceAtLeast(0)
-        return if (idx >= rects.lastIndex) rects.last().second else {
-            val f = ((x - starts[idx]) / (starts[idx + 1] - starts[idx])).coerceIn(0f, 1f)
-            rects[idx].second + (rects[idx + 1].second - rects[idx].second) * f
+        // Sort by physical left edge so interpolation works identically in LTR and RTL.
+        val ordered = rects.sortedBy { it.first }
+        val idx = ordered.indexOfLast { it.first <= x }.coerceAtLeast(0)
+        return if (idx >= ordered.lastIndex) ordered.last().second else {
+            val span = ordered[idx + 1].first - ordered[idx].first
+            if (span <= 0f) ordered[idx].second else {
+                val f = ((x - ordered[idx].first) / span).coerceIn(0f, 1f)
+                ordered[idx].second + (ordered[idx + 1].second - ordered[idx].second) * f
+            }
         }
     }
     // The tab under the thumb's centre — the icon/text colours follow
@@ -166,8 +170,8 @@ fun MorphDropBottomNavigation(
     )
     val pillDragState = remember {
         DraggableState { delta ->
-            val minX = tabRects.firstOrNull()?.first ?: 0f
-            val maxX = tabRects.lastOrNull()?.first ?: 0f
+            val minX = tabRects.minOfOrNull { it.first } ?: 0f
+            val maxX = tabRects.maxOfOrNull { it.first } ?: 0f
             fingerXPx = (fingerXPx + delta).coerceIn(minX, maxX)
         }
     }
@@ -239,7 +243,7 @@ fun MorphDropBottomNavigation(
                 if (tabRects[currentIndex].second > 0f) {
                     Box(
                         modifier = Modifier
-                            .offset {
+                            .absoluteOffset {
                                 IntOffset(
                                     thumbX.roundToInt(),
                                     with(density) { 8.dp.roundToPx() }

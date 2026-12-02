@@ -1236,7 +1236,10 @@ private fun SwipeableSegmentedControl(
                     .draggable(
                         state = dragState,
                         orientation = Orientation.Horizontal,
-                        onDragStarted = { isDragging = true },
+                        onDragStarted = {
+                            fingerXPx = padPx + selectedIndex * stepPx
+                            isDragging = true
+                        },
                         onDragStopped = {
                             // Settle on the segment under the finger.
                             // The thumb is already gliding there.

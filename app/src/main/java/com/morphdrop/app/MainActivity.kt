@@ -50,6 +50,7 @@ import com.morphdrop.app.ui.components.WhatsNewDialog
 import com.morphdrop.app.ui.navigation.NavGraph
 import com.morphdrop.app.ui.navigation.Screen
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -462,8 +463,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
-            val appThemeStyle by viewModel.appThemeStyle.collectAsState()
-            val hapticsEnabled by viewModel.hapticsEnabled.collectAsState()
+            val appThemeStyle by viewModel.appThemeStyle.collectAsStateWithLifecycle()
+            val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
             val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
 
 
@@ -565,11 +566,21 @@ class MainActivity : ComponentActivity() {
             val markdownUriEvent by pendingMarkdownUri.collectAsState()
 
             if (hasSeenWelcome != null) {
+                val topLevelShortcuts = remember {
+                    setOf(Screen.Home.route, Screen.History.route, Screen.Settings.route)
+                }
                 val initialRoute = remember {
                     val incomingRoute = pendingShortcutRoute.value
-                    if (incomingRoute != null) {
+                    if (incomingRoute != null && incomingRoute !in topLevelShortcuts) {
                         pendingShortcutRoute.value = null
                         incomingRoute
+                    } else if (incomingRoute != null) {
+                        // Seed Home beneath top-level shortcuts (Settings / History) so
+                        // switching back to Home pops the tab instead of stacking Home on top.
+                        if (incomingRoute == Screen.Home.route) {
+                            pendingShortcutRoute.value = null
+                        }
+                        Screen.Home.route
                     } else if (hasSeenWelcome == true) {
                         Screen.Home.route
                     } else {
@@ -601,8 +612,21 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(shortcutRoute) {
                         shortcutRoute?.let { route ->
                             runCatching {
-                                navController.navigate(route) {
-                                    launchSingleTop = true
+                                val hasHomeRoot = runCatching {
+                                    navController.getBackStackEntry(Screen.Home.route)
+                                }.isSuccess
+                                if (route in topLevelShortcuts && hasHomeRoot) {
+                                    navController.navigate(route) {
+                                        popUpTo(Screen.Home.route) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                } else {
+                                    navController.navigate(route) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             }.onFailure {
                                 runCatching {
@@ -629,8 +653,8 @@ class MainActivity : ComponentActivity() {
                     // lives at the bottom of those screens. Reset when
                     // leaving them so the tap action never lingers, and
                     // the navbar comes back if a screen hid it to type.
-                    val isSearchOpen by viewModel.isSearchOpen.collectAsState()
-                    val isBottomNavVisible by viewModel.isBottomNavVisible.collectAsState()
+                    val isSearchOpen by viewModel.isSearchOpen.collectAsStateWithLifecycle()
+                    val isBottomNavVisible by viewModel.isBottomNavVisible.collectAsStateWithLifecycle()
                     LaunchedEffect(currentRoute) {
                         if (!isSearchable) {
                             viewModel.resetSearch()

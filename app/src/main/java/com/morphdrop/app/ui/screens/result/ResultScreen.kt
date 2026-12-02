@@ -1,15 +1,14 @@
 package com.morphdrop.app.ui.screens.result
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,8 +54,10 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +68,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.morphdrop.app.R
 import com.morphdrop.app.ui.components.ErrorState
 import com.morphdrop.app.ui.components.FormatChip
 import com.morphdrop.app.ui.components.LoadingState
@@ -191,7 +193,7 @@ private fun ResultBody(
 ) {
     val scheme = MaterialTheme.colorScheme
     val brutalist = isNeoBrutalist
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = scheme.background.luminance() < 0.5f
     val isMultiple = state.outputFiles.size > 1
 
     Column(
@@ -226,11 +228,12 @@ private fun ResultBody(
                     )
             ) {
                 Box(contentAlignment = Alignment.Center) {
+                    val completeDesc = stringResource(R.string.result_conversion_complete)
                     DrawInCheckmark(
                         color = scheme.onPrimaryContainer,
                         modifier = Modifier
                             .size(52.dp)
-                            .semantics { contentDescription = "Conversion complete" }
+                            .semantics { contentDescription = completeDesc }
                     )
                 }
             }
@@ -561,11 +564,13 @@ private fun DrawInCheckmark(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    val drawProgress by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(durationMillis = 500, delayMillis = 120, easing = FastOutSlowInEasing),
-        label = "checkDrawIn"
-    )
+    val drawProgress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        drawProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 500, delayMillis = 120, easing = FastOutSlowInEasing)
+        )
+    }
     Canvas(modifier = modifier) {
         val path = Path().apply {
             moveTo(size.width * 0.22f, size.height * 0.52f)
@@ -575,7 +580,7 @@ private fun DrawInCheckmark(
         val measure = PathMeasure()
         measure.setPath(path, false)
         val drawn = Path()
-        measure.getSegment(0f, measure.length * drawProgress, drawn, true)
+        measure.getSegment(0f, measure.length * drawProgress.value, drawn, true)
         drawPath(
             path = drawn,
             color = color,

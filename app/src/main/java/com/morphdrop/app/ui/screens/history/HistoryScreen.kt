@@ -21,6 +21,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -301,7 +302,7 @@ fun HistoryScreenContent(
                              else MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showDeleteSelectedDialog = false },
             title = { Text("Delete ${selectedIds.size} selected") },
-            text = { Text("Delete ${selectedIds.size} selected history logs? This cannot be undone.") },
+            text = { Text("Delete ${selectedIds.size} selected history logs?") },
             confirmButton = {
                 MorphButton(
                     text = "Delete",
@@ -907,7 +908,11 @@ private fun HistoryItemCard(
             CardDefaults.outlinedCardBorder()
         }
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+        ) {
             if (neo && item.isPinned) {
                 Box(
                     modifier = Modifier

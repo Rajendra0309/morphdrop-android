@@ -259,28 +259,54 @@ fun UpdateDialog(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            MorphButton(
-                                text = "Later",
-                                onClick = {
-                                    if (skipThisVersionChecked) onSkipVersion()
-                                    onDismiss()
-                                },
-                                variant = MorphButtonVariant.Secondary,
-                                modifier = Modifier.weight(1f)
-                            )
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            if (maxWidth < 340.dp) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    MorphButton(
+                                        text = "Update Now",
+                                        onClick = onDownload,
+                                        variant = MorphButtonVariant.Primary,
+                                        leadingIcon = Icons.Default.Download,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    MorphButton(
+                                        text = "Later",
+                                        onClick = {
+                                            if (skipThisVersionChecked) onSkipVersion()
+                                            onDismiss()
+                                        },
+                                        variant = MorphButtonVariant.Secondary,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MorphButton(
+                                        text = "Later",
+                                        onClick = {
+                                            if (skipThisVersionChecked) onSkipVersion()
+                                            onDismiss()
+                                        },
+                                        variant = MorphButtonVariant.Secondary,
+                                        modifier = Modifier.weight(1f)
+                                    )
 
-                            MorphButton(
-                                text = "Update Now",
-                                onClick = onDownload,
-                                variant = MorphButtonVariant.Primary,
-                                leadingIcon = Icons.Default.Download,
-                                modifier = Modifier.weight(1f)
-                            )
+                                    MorphButton(
+                                        text = "Update Now",
+                                        onClick = onDownload,
+                                        variant = MorphButtonVariant.Primary,
+                                        leadingIcon = Icons.Default.Download,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
                         }
                     }
 
