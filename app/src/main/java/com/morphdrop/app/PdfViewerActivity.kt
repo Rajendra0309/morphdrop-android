@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.activity.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.morphdrop.app.ui.screens.pdf.PdfViewerScreen
 import com.morphdrop.app.ui.theme.MorphDropTheme
@@ -112,13 +113,15 @@ class PdfViewerActivity : ComponentActivity() {
 
             val themeMode by mainViewModel.themeMode.collectAsState()
             val dynamicColorEnabled by mainViewModel.dynamicColorEnabled.collectAsState()
+            val appThemeStyle by mainViewModel.appThemeStyle.collectAsStateWithLifecycle()
+            val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
             val isDarkMode = when (themeMode) {
                 com.morphdrop.app.domain.model.ThemeMode.DARK -> true
                 com.morphdrop.app.domain.model.ThemeMode.LIGHT -> false
                 com.morphdrop.app.domain.model.ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
             }
 
-            MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled) {
+            MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled, appThemeStyle = appThemeStyle, hapticsEnabled = hapticsEnabled) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

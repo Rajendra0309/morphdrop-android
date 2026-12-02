@@ -47,6 +47,23 @@ class MainViewModel @Inject constructor(
             initialValue = false
         )
 
+    /** Visual style (Neo-Brutalist by default). Read before the first frame. */
+    val appThemeStyle: StateFlow<com.morphdrop.app.domain.model.AppThemeStyle> =
+        settingsRepository.appThemeStyle
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = com.morphdrop.app.domain.model.AppThemeStyle.NEO_BRUTALIST
+            )
+
+    /** Haptics on taps and buttons (Settings > Feedback, on by default). */
+    val hapticsEnabled: StateFlow<Boolean> = settingsRepository.hapticsEnabled
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = true
+        )
+
     /** Last PDF opened in the viewer + page, for the Home continue-reading card. */
     val lastOpenedPdf: StateFlow<com.morphdrop.app.domain.model.LastOpenedPdf?> =
         settingsRepository.lastOpenedPdf
@@ -110,25 +127,43 @@ class MainViewModel @Inject constructor(
     private val _whatsNewInfo = MutableStateFlow<WhatsNewInfo?>(savedStateHandle.get<WhatsNewInfo?>("whats_new_info"))
     val whatsNewInfo = _whatsNewInfo.asStateFlow()
 
-    // Scroll-driven search button beside the bottom navbar (Home + History).
-    // Screens push visibility + click action here; MainActivity renders the icon.
-    private val _showSearchFab = MutableStateFlow(false)
-    val showSearchFab = _showSearchFab.asStateFlow()
+    // Bottom search (Home + History redesign): the search button beside
+    // the navbar is permanent on those screens, and tapping it opens the
+    // bottom search bar. The button only bumps a counter here — it never
+    // holds a screen's callback. (The first version stored the tap action
+    // as a lambda the screens registered in an effect and cleared on
+    // dispose; on Home that registration went stale across navigation
+    // and the button silently did nothing.) The screen that is composed
+    // watches the counter and toggles its own bar, so the tap works no
+    // matter which screen registered what, and when. While the user is
+    // typing (keyboard open) the bottom navbar hides, so the bar and the
+    // pill never fight for the same space — screens push that visibility
+    // here too. Screens also report whether their bar is open, so the
+    // button itself can read as active while a search is open.
+    private val _searchRequests = MutableStateFlow(0)
+    val searchRequests = _searchRequests.asStateFlow()
 
-    private val _onSearchFabClick = MutableStateFlow<(() -> Unit)?>(null)
-    val onSearchFabClick = _onSearchFabClick.asStateFlow()
+    private val _isSearchOpen = MutableStateFlow(false)
+    val isSearchOpen = _isSearchOpen.asStateFlow()
 
-    fun setSearchFabVisibility(show: Boolean) {
-        _showSearchFab.value = show
+    private val _isBottomNavVisible = MutableStateFlow(true)
+    val isBottomNavVisible = _isBottomNavVisible.asStateFlow()
+
+    fun requestSearch() {
+        _searchRequests.value += 1
     }
 
-    fun setOnSearchFabClick(action: (() -> Unit)?) {
-        _onSearchFabClick.value = action
+    fun setSearchOpen(open: Boolean) {
+        _isSearchOpen.value = open
     }
 
-    fun resetSearchFab() {
-        _showSearchFab.value = false
-        _onSearchFabClick.value = null
+    fun setBottomNavVisible(visible: Boolean) {
+        _isBottomNavVisible.value = visible
+    }
+
+    fun resetSearch() {
+        _isSearchOpen.value = false
+        _isBottomNavVisible.value = true
     }
 
     /**

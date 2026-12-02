@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,13 +98,18 @@ import com.morphdrop.app.ui.screens.result.ResultScreenContent
 import com.morphdrop.app.ui.screens.result.ResultUiState
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.util.FileHelper
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PdfCompressScreen(
     initialUri: Uri? = null,
     onNavigateBack: () -> Unit,
-    viewModel: PdfCompressViewModel = hiltViewModel()
+    viewModel: PdfCompressViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -237,7 +244,9 @@ fun PdfCompressScreen(
                 onSetTargetSizeInput = viewModel::setTargetSizeInput,
                 onSetTargetSizeUnit = viewModel::setTargetSizeUnit,
                 onApplyPreset = viewModel::applyPreset,
-                onCompressPdf = viewModel::compressPdf
+                onCompressPdf = viewModel::compressPdf,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
             )
         }
     }
@@ -255,8 +264,21 @@ fun PdfCompressContent(
     onSetTargetSizeInput: (String) -> Unit = {},
     onSetTargetSizeUnit: (Boolean) -> Unit = {},
     onApplyPreset: (Float) -> Unit = {},
-    onCompressPdf: () -> Unit = {}
+    onCompressPdf: () -> Unit = {},
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-compress_pdf"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val scrollState = rememberScrollState()
 
@@ -277,6 +299,7 @@ fun PdfCompressContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .imePadding()
         ) {
             Column(
@@ -303,9 +326,20 @@ fun PdfCompressContent(
             }
 
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(24.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column {
                     Box(
@@ -432,9 +466,20 @@ fun PdfCompressContent(
 
             if (state.selectedUri != null) {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isNeoBrutalist) Modifier.hardShadow(
+                                RoundedCornerShape(20.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
+                        ),
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                         else MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
@@ -477,9 +522,20 @@ fun PdfCompressContent(
             }
 
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(20.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(

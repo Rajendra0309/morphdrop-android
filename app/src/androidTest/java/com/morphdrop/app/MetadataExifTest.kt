@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ReadingMode
 import com.morphdrop.app.domain.model.ThemeMode
 import com.morphdrop.app.domain.repository.SettingsRepository
@@ -28,6 +29,7 @@ class MetadataExifTest {
 
     private class FakeSettingsRepo : SettingsRepository {
         override val themeMode: Flow<ThemeMode> = MutableStateFlow(ThemeMode.SYSTEM)
+        override val appThemeStyle: Flow<AppThemeStyle> = MutableStateFlow(AppThemeStyle.NEO_BRUTALIST)
         override val outputFolderName: Flow<String> = MutableStateFlow("MorphDropTest")
         override val hasSeenWelcome: Flow<Boolean> = MutableStateFlow(true)
         override val lastUpdateCheck: Flow<Long> = MutableStateFlow(0L)
@@ -41,11 +43,13 @@ class MetadataExifTest {
         override val hasSeenOcrDisclaimer: Flow<Boolean> = MutableStateFlow(true)
         override val skippedUpdateVersion: Flow<String> = MutableStateFlow("")
         override val dynamicColorEnabled: Flow<Boolean> = MutableStateFlow(false)
+        override val hapticsEnabled: Flow<Boolean> = MutableStateFlow(true)
         override val lastSeenAppVersion: Flow<String> = MutableStateFlow("")
         override val lastOpenedPdf: Flow<com.morphdrop.app.domain.model.LastOpenedPdf?> = MutableStateFlow(null)
         override fun toolPreset(toolId: String): Flow<com.morphdrop.app.domain.model.ToolPreset?> = MutableStateFlow(null)
 
         override suspend fun setThemeMode(mode: ThemeMode) {}
+        override suspend fun setAppThemeStyle(style: AppThemeStyle) {}
         override suspend fun setOutputFolderName(name: String) {}
         override suspend fun setHasSeenWelcome(hasSeen: Boolean) {}
         override suspend fun setLastUpdateCheck(timestamp: Long) {}
@@ -59,6 +63,7 @@ class MetadataExifTest {
         override suspend fun setHasSeenOcrDisclaimer(hasSeen: Boolean) {}
         override suspend fun setSkippedUpdateVersion(version: String) {}
         override suspend fun setDynamicColorEnabled(enabled: Boolean) {}
+        override suspend fun setHapticsEnabled(enabled: Boolean) {}
         override suspend fun setLastSeenAppVersion(version: String) {}
         override suspend fun saveLastOpenedPdf(uri: String, page: Int, displayName: String, totalPages: Int) {}
         override suspend fun clearLastOpenedPdf() {}

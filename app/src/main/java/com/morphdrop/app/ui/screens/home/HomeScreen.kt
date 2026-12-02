@@ -5,6 +5,8 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -12,9 +14,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,13 +42,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.SearchOff
@@ -54,7 +60,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import com.morphdrop.app.ui.components.BrutalistFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +69,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +81,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -87,6 +94,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -95,11 +105,16 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -107,14 +122,24 @@ import com.morphdrop.app.MainViewModel
 import com.morphdrop.app.domain.model.ConversionType
 import com.morphdrop.app.domain.model.LastOpenedPdf
 import com.morphdrop.app.ui.components.ConversionCard
+import com.morphdrop.app.ui.components.DEDICATED_SCREEN_TOOL_IDS
+import com.morphdrop.app.ui.components.ToolInfoPopup
 import com.morphdrop.app.ui.components.dashedBorder
+import com.morphdrop.app.ui.components.pressTransform
+import com.morphdrop.app.ui.components.pressedShadowOffset
+import com.morphdrop.app.ui.components.rememberPressAmount
 import com.morphdrop.app.ui.components.EmptyState
 import com.morphdrop.app.ui.components.MorphDropSearchBar
 import com.morphdrop.app.ui.components.MorphScaffold
-import com.morphdrop.app.ui.components.SectionHeader
 import com.morphdrop.app.ui.components.TransformIndicator
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.navigation.Screen
+import com.morphdrop.app.ui.theme.BrutalistLemonDark
+import com.morphdrop.app.ui.theme.BrutalistLemonLight
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
+import com.morphdrop.app.ui.util.rememberImeVisible
 import com.morphdrop.app.ui.util.TimeUtils
 import com.morphdrop.app.util.FileHelper
 import kotlinx.coroutines.launch
@@ -122,14 +147,16 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     onNavigateToConfig: (conversionTypeId: String) -> Unit = {},
-    /** Long-press on a tool card: quick conversion with the tool's saved preset. */
+    /** Quick conversion with the tool's saved preset, offered inside the tool-info popup. */
     onQuickConvert: (conversionTypeId: String) -> Unit = {},
     onOpenRoute: (String) -> Unit = {},
     onNavigate: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     mainViewModel: MainViewModel,
     gridColumns: Int = 2,
-    hasNavigationRail: Boolean = false
+    hasNavigationRail: Boolean = false,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val filteredTypes by viewModel.filteredConversionTypes.collectAsStateWithLifecycle()
@@ -228,8 +255,9 @@ fun HomeScreen(
             }
         },
         onDismissLastPdf = mainViewModel::clearLastOpenedPdf,
-        setSearchFabVisibility = mainViewModel::setSearchFabVisibility,
-        setOnSearchFabClick = mainViewModel::setOnSearchFabClick,
+        setBottomNavVisible = mainViewModel::setBottomNavVisible,
+        searchRequests = mainViewModel.searchRequests.collectAsStateWithLifecycle().value,
+        setSearchOpen = mainViewModel::setSearchOpen,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onToggleFavorite = viewModel::onToggleFavorite,
         onNavigateToConfig = onNavigateToConfig,
@@ -237,11 +265,69 @@ fun HomeScreen(
         onOpenRoute = onOpenRoute,
         onNavigate = onNavigate,
         gridColumns = gridColumns,
-        hasNavigationRail = hasNavigationRail
+        hasNavigationRail = hasNavigationRail,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Stagger for the Home grid entrance: cards rise 12dp + fade, 30ms
+ * apart. Capped at 600ms so a long list never makes the last visible
+ * card wait over half a second. Pure, so it is unit-tested directly
+ * (see HomeEntranceTest).
+ */
+fun homeEntranceDelayMs(index: Int): Int = (index * 30).coerceAtMost(600)
+
+/**
+ * Collapsible Home sections (Design D): tapping a section header hides
+ * or shows its cards. The collapsed set is a plain list so it survives
+ * process death via rememberSaveable. Pure, so it is unit-tested
+ * directly (see HomeSectionsTest).
+ */
+fun toggleCollapsed(collapsed: List<String>, section: String): List<String> =
+    if (section in collapsed) collapsed - section else collapsed + section
+
+/** File types peeking from the drop zone's corners (Gemini design). */
+val DROP_ZONE_CORNER_FORMATS = listOf("PDF", "JPG", "PNG", "DOCX")
+
+/**
+ * One Home grid item's entrance: fades + rises 12dp, delayed by its
+ * index so the grid staggers in. Items that compose after the entrance
+ * has played (scrolled into view later) start visible — no animation.
+ * Also carries animateItem, so inserts/removes/reorders glide.
+ */
+@Composable
+private fun LazyGridItemScope.HomeEntranceItem(
+    index: Int,
+    entranceReady: Boolean,
+    content: @Composable () -> Unit
+) {
+    val density = LocalDensity.current
+    val risePx = with(density) { 12.dp.roundToPx() }
+    AnimatedVisibility(
+        visible = entranceReady,
+        modifier = Modifier.animateItem(),
+        enter = fadeIn(
+            animationSpec = tween(
+                durationMillis = 300,
+                delayMillis = homeEntranceDelayMs(index),
+                easing = FastOutSlowInEasing
+            )
+        ) + slideInVertically(
+            animationSpec = tween(
+                durationMillis = 300,
+                delayMillis = homeEntranceDelayMs(index),
+                easing = FastOutSlowInEasing
+            )
+        ) { risePx },
+        exit = fadeOut()
+    ) {
+        content()
+    }
+}
+
 @Composable
 fun HomeScreenContent(
     searchQuery: String,
@@ -253,14 +339,17 @@ fun HomeScreenContent(
     onSearchQueryChange: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onNavigateToConfig: (String) -> Unit,
-    /** Long-press on a tool card: quick conversion with the tool's saved preset. */
+    /** Quick conversion with the tool's saved preset, offered inside the tool-info popup. */
     onQuickConvert: (String) -> Unit = {},
     onOpenRoute: (String) -> Unit = {},
     onNavigate: (String) -> Unit,
-    setSearchFabVisibility: (Boolean) -> Unit = {},
-    setOnSearchFabClick: ((() -> Unit)?) -> Unit = {},
+    setBottomNavVisible: (Boolean) -> Unit = {},
+    searchRequests: Int = 0,
+    setSearchOpen: (Boolean) -> Unit = {},
     gridColumns: Int = 2,
-    hasNavigationRail: Boolean = false
+    hasNavigationRail: Boolean = false,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     // Saved across navigation: when the user opens a tool and comes back,
     // Home is recomposed from the back-stack entry's saved state, and a
@@ -268,6 +357,12 @@ fun HomeScreenContent(
     val gridState = rememberSaveable(saver = LazyGridState.Saver) {
         LazyGridState()
     }
+    // Staggered entrance, first load only: the flag is saveable, so
+    // coming back from a tool does not replay it — it plays once per
+    // cold start, and items composed later (scrolled into view) start
+    // visible.
+    var entranceReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entranceReady = true }
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -333,45 +428,63 @@ fun HomeScreenContent(
         }
     }
 
-    // Search button beside the bottom nav, only while the search bar has
-    // scrolled out of view: tapping it jumps to the top and focuses
-    // search. MainActivity clears it when leaving the searchable screens.
-    val isScrolledDown by remember {
-        derivedStateOf {
-            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
+    // Bottom search bar (redesign): opened from the permanent search
+    // button beside the navbar. While it is open the bar is lemon-filled
+    // (active, like the selected tab); it docks above the keyboard while
+    // typing, and floats above the navbar once the keyboard closes.
+    // Back closes the keyboard first (the IME takes that press), then
+    // the bar. Closing the bar clears the query, so the grid never sits
+    // filtered with no search field on screen.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    // Keyboard state drives the bar's dock position (above the keyboard
+    // while typing, floating above the pill once it closes) and whether
+    // the navbar hides. See rememberImeVisible for why this is not a
+    // WindowInsets read.
+    val imeVisible = rememberImeVisible()
+    fun closeSearch() {
+        searchOpen = false
+        onSearchQueryChange("")
+        keyboardController?.hide()
+    }
+    BackHandler(enabled = searchOpen && !imeVisible) { closeSearch() }
+    // Tool-info popup: long-press a tool card → a centered card with
+    // the tool's details. Back dismisses the popup before the search
+    // bar (this handler is registered after the search one, so it wins
+    // while the popup is open).
+    var toolInfoType by remember { mutableStateOf<ConversionType?>(null) }
+    BackHandler(enabled = toolInfoType != null) { toolInfoType = null }
+    // The search button only bumps a counter in MainViewModel — it holds
+    // no callback. This screen watches the counter and toggles its own
+    // bar, so the tap works after any navigation (the old
+    // effect-registered callback went stale on Home and the button
+    // silently did nothing). lastSearchRequest starts at the current
+    // count, so entering the screen never toggles the bar by itself.
+    var lastSearchRequest by remember { mutableStateOf(searchRequests) }
+    LaunchedEffect(searchRequests) {
+        if (searchRequests != lastSearchRequest) {
+            lastSearchRequest = searchRequests
+            if (searchOpen) closeSearch() else searchOpen = true
         }
     }
-    LaunchedEffect(isScrolledDown) {
-        setSearchFabVisibility(isScrolledDown)
-    }
-    // The navbar search shortcut cannot focus the field straight after
-    // scrolling: while the header is hidden, AnimatedVisibility has
-    // removed the search bar from composition, so an immediate
-    // requestFocus() lands on nothing and the keyboard never opens.
-    // Instead the tap only scrolls and raises this flag; the effect
-    // below focuses once the header is back and attached.
-    var pendingSearchFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(headerVisible, pendingSearchFocus) {
-        if (pendingSearchFocus && headerVisible) {
-            // Let the header's enter animation attach the field first.
+    LaunchedEffect(searchOpen) {
+        // The button reads as active while this screen's bar is open.
+        setSearchOpen(searchOpen)
+        if (searchOpen) {
+            // Let the bar attach first, then focus it and raise the keyboard.
             kotlinx.coroutines.delay(100)
             focusRequester.requestFocus()
             keyboardController?.show()
-            pendingSearchFocus = false
         }
     }
-    LaunchedEffect(Unit) {
-        setOnSearchFabClick {
-            coroutineScope.launch {
-                gridState.scrollToItem(0)
-                pendingSearchFocus = true
-            }
-        }
+    // The navbar hides only while typing: keyboard open + search open.
+    // Once the keyboard closes the bar floats above the pill instead.
+    LaunchedEffect(searchOpen, imeVisible) {
+        setBottomNavVisible(!(searchOpen && imeVisible))
     }
     DisposableEffect(Unit) {
         onDispose {
-            setSearchFabVisibility(false)
-            setOnSearchFabClick(null)
+            setSearchOpen(false)
+            setBottomNavVisible(true)
         }
     }
 
@@ -452,6 +565,11 @@ fun HomeScreenContent(
         var selectedFilter by rememberSaveable(stateSaver = filterSaver) {
             mutableStateOf(HomeFilter.ALL)
         }
+        // Collapsible sections (Design D): which section headers are
+        // folded. A plain list, so it survives process death.
+        var collapsedSections by rememberSaveable {
+            mutableStateOf<List<String>>(emptyList())
+        }
         val favoriteIds = favoriteTypes.map { it.id }.toSet()
         fun matchesFilter(type: ConversionType): Boolean = when (selectedFilter) {
             HomeFilter.ALL -> true
@@ -510,8 +628,21 @@ fun HomeScreenContent(
             mutableStateOf(with(density) { 216.dp.roundToPx() })
         }
         val headerHeightDp = with(density) { headerHeightPx.toDp() }
+        // The scrolled slim bar's height, measured the same way as the
+        // full header, so the grid padding follows it exactly.
+        var slimBarHeightPx by remember {
+            mutableStateOf(with(density) { 56.dp.roundToPx() })
+        }
+        val slimBarHeightDp = with(density) { slimBarHeightPx.toDp() }
         val gridTopPadding by animateDpAsState(
-            targetValue = if (headerVisible) headerHeightDp + 8.dp else 8.dp,
+            targetValue = when {
+                headerVisible -> headerHeightDp + 8.dp
+                // Scrolled, either theme: the slim bar takes the
+                // header's place. The System theme gets the same bar
+                // (without the black rule) so the app name stays put
+                // while scrolling, like Neo-Brutalist.
+                else -> slimBarHeightDp + 8.dp
+            },
             animationSpec = tween(
                 durationMillis = headerMotionMillis,
                 easing = FastOutSlowInEasing
@@ -523,7 +654,15 @@ fun HomeScreenContent(
         // so leaving composition doesn't reset it to "All 42".
         val chipsListState = rememberLazyListState()
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        // Blur under the tool-info popup (a RenderEffect, so it only
+        // applies on API 31+ — older devices just get the dim scrim).
+        // The popup overlay below is a sibling of this Box, so it stays
+        // sharp while everything behind it blurs.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (toolInfoType != null) Modifier.blur(12.dp) else Modifier)
+        ) {
             LazyVerticalGrid(
                 state = gridState,
                 columns = GridCells.Fixed(gridColumns),
@@ -560,17 +699,21 @@ fun HomeScreenContent(
                             )
                         }
                     } else {
-                        items(visibleTypes, key = { it.id }) { item ->
-                            ConversionCard(
-                                conversionType = item,
-                                onClick = { onNavigateToConfig(item.id) },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onQuickConvert(item.id)
-                                },
-                                onFavoriteToggle = { onToggleFavorite(item.id) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        itemsIndexed(visibleTypes, key = { _, item -> item.id }) { index, item ->
+                            HomeEntranceItem(index, entranceReady) {
+                                ConversionCard(
+                                    conversionType = item,
+                                    onClick = { onNavigateToConfig(item.id) },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        toolInfoType = item
+                                    },
+                                    onFavoriteToggle = { onToggleFavorite(item.id) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                )
+                            }
                         }
                     }
                 } else if (selectedFilter == HomeFilter.FAVORITES) {
@@ -579,23 +722,27 @@ fun HomeScreenContent(
                             EmptyState(
                                 icon = Icons.Default.Favorite,
                                 title = "No favorites yet",
-                                body = "Long-press a tool or tap its heart to pin it here.",
+                                body = "Tap a tool's heart to pin it here.",
                                 actionLabel = "Browse all tools",
                                 onAction = { selectedFilter = HomeFilter.ALL }
                             )
                         }
                     } else {
-                        items(favoriteTypes, key = { it.id }) { item ->
-                            ConversionCard(
-                                conversionType = item,
-                                onClick = { onNavigateToConfig(item.id) },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onQuickConvert(item.id)
-                                },
-                                onFavoriteToggle = { onToggleFavorite(item.id) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        itemsIndexed(favoriteTypes, key = { _, item -> item.id }) { index, item ->
+                            HomeEntranceItem(index, entranceReady) {
+                                ConversionCard(
+                                    conversionType = item,
+                                    onClick = { onNavigateToConfig(item.id) },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        toolInfoType = item
+                                    },
+                                    onFavoriteToggle = { onToggleFavorite(item.id) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                )
+                            }
                         }
                     }
                 } else if (selectedFilter != HomeFilter.ALL) {
@@ -615,17 +762,21 @@ fun HomeScreenContent(
                             modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
                         )
                     }
-                    items(visibleTypes, key = { it.id }) { item ->
-                        ConversionCard(
-                            conversionType = item,
-                            onClick = { onNavigateToConfig(item.id) },
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onQuickConvert(item.id)
-                            },
-                            onFavoriteToggle = { onToggleFavorite(item.id) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    itemsIndexed(visibleTypes, key = { _, item -> item.id }) { index, item ->
+                        HomeEntranceItem(index, entranceReady) {
+                            ConversionCard(
+                                conversionType = item,
+                                onClick = { onNavigateToConfig(item.id) },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    toolInfoType = item
+                                },
+                                onFavoriteToggle = { onToggleFavorite(item.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
+                            )
+                        }
                     }
                 } else {
                     // All: continue reading, drop zone, favorites rail, then
@@ -644,41 +795,106 @@ fun HomeScreenContent(
                     }
 
                     item(key = "drop-zone", span = { GridItemSpan(maxLineSpan) }) {
-                        DropZoneCard(onPickFile = { dropZonePicker.launch(arrayOf("*/*")) })
+                        HomeEntranceItem(0, entranceReady) {
+                            DropZoneCard(onPickFile = { dropZonePicker.launch(arrayOf("*/*")) })
+                        }
                     }
 
                     if (favoriteTypes.isNotEmpty()) {
+                        val favoritesCollapsed = "Favorites" in collapsedSections
                         item(key = "favorites-header", span = { GridItemSpan(maxLineSpan) }) {
-                            SectionHeader(
+                            CollapsibleSectionHeader(
                                 title = "Favorites",
+                                count = favoriteTypes.size,
                                 icon = Icons.Default.Favorite,
-                                modifier = Modifier.padding(top = 8.dp)
+                                collapsed = favoritesCollapsed,
+                                onToggle = {
+                                    collapsedSections = toggleCollapsed(collapsedSections, "Favorites")
+                                }
                             )
                         }
-                        item(key = "favorites-rail", span = { GridItemSpan(maxLineSpan) }) {
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(vertical = 4.dp)
-                            ) {
-                                items(favoriteTypes.take(6), key = { it.id }) { item ->
-                                    ConversionCard(
-                                        conversionType = item,
-                                        onClick = { onNavigateToConfig(item.id) },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onQuickConvert(item.id)
-                                        },
-                                        onFavoriteToggle = { onToggleFavorite(item.id) },
-                                        modifier = Modifier.width(170.dp),
-                                        isCompact = true
-                                    )
-                                }
-                                if (favoriteTypes.size > 6) {
-                                    item {
-                                        FavoritesSeeAllCard(
-                                            count = favoriteTypes.size,
-                                            onClick = { selectedFilter = HomeFilter.FAVORITES }
-                                        )
+                        if (!favoritesCollapsed) {
+                            item(key = "favorites-rail", span = { GridItemSpan(maxLineSpan) }) {
+                                // The same edge fade the filter chips
+                                // have: cards scrolling off an end fade
+                                // out instead of being sliced. The 28dp
+                                // end padding keeps the last card out
+                                // from under the right fade. Drawn with
+                                // drawWithContent (not overlay Boxes):
+                                // an overlay Box's fillMaxHeight() has
+                                // no height to fill inside a grid item
+                                // (unbounded height), so it measured 0dp
+                                // and the fade was invisible.
+                                val favoritesListState = rememberLazyListState()
+                                val railBackground = MaterialTheme.colorScheme.background
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .drawWithContent {
+                                            drawContent()
+                                            val fadeWidthPx = 28.dp.toPx()
+                                            // Fade at the right edge: a
+                                            // hint the rail scrolls.
+                                            drawRect(
+                                                brush = Brush.horizontalGradient(
+                                                    colors = listOf(
+                                                        Color.Transparent,
+                                                        railBackground
+                                                    ),
+                                                    startX = size.width - fadeWidthPx,
+                                                    endX = size.width
+                                                ),
+                                                topLeft = Offset(size.width - fadeWidthPx, 0f),
+                                                size = Size(fadeWidthPx, size.height)
+                                            )
+                                            // Fade at the left edge, shown
+                                            // only once the rail has moved,
+                                            // so the first card is never
+                                            // dimmed at rest.
+                                            if (favoritesListState.firstVisibleItemIndex > 0 ||
+                                                favoritesListState.firstVisibleItemScrollOffset > 0
+                                            ) {
+                                                drawRect(
+                                                    brush = Brush.horizontalGradient(
+                                                        colors = listOf(
+                                                            railBackground,
+                                                            Color.Transparent
+                                                        ),
+                                                        startX = 0f,
+                                                        endX = fadeWidthPx
+                                                    ),
+                                                    topLeft = Offset(0f, 0f),
+                                                    size = Size(fadeWidthPx, size.height)
+                                                )
+                                            }
+                                        }
+                                ) {
+                                    LazyRow(
+                                        state = favoritesListState,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        contentPadding = PaddingValues(start = 0.dp, top = 4.dp, end = 28.dp, bottom = 4.dp)
+                                    ) {
+                                        items(favoriteTypes.take(6), key = { it.id }) { item ->
+                                            ConversionCard(
+                                                conversionType = item,
+                                                onClick = { onNavigateToConfig(item.id) },
+                                                onLongClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    toolInfoType = item
+                                                },
+                                                onFavoriteToggle = { onToggleFavorite(item.id) },
+                                                modifier = Modifier.width(170.dp).animateItem(),
+                                                isCompact = true
+                                            )
+                                        }
+                                        if (favoriteTypes.size > 6) {
+                                            item {
+                                                FavoritesSeeAllCard(
+                                                    count = favoriteTypes.size,
+                                                    onClick = { selectedFilter = HomeFilter.FAVORITES }
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -695,26 +911,34 @@ fun HomeScreenContent(
                     categories.forEach { categoryName ->
                         val itemsInCategory = visibleTypes.filter { it.category == categoryName }
                         if (itemsInCategory.isNotEmpty()) {
+                            val categoryCollapsed = categoryName in collapsedSections
                             item(key = "category-$categoryName", span = { GridItemSpan(maxLineSpan) }) {
-                                Text(
-                                    text = categoryName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                                CollapsibleSectionHeader(
+                                    title = categoryName,
+                                    count = itemsInCategory.size,
+                                    collapsed = categoryCollapsed,
+                                    onToggle = {
+                                        collapsedSections = toggleCollapsed(collapsedSections, categoryName)
+                                    }
                                 )
                             }
-                            items(itemsInCategory, key = { it.id }) { item ->
-                                ConversionCard(
-                                    conversionType = item,
-                                    onClick = { onNavigateToConfig(item.id) },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onQuickConvert(item.id)
-                                    },
-                                    onFavoriteToggle = { onToggleFavorite(item.id) },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                            if (!categoryCollapsed) {
+                                itemsIndexed(itemsInCategory, key = { _, item -> item.id }) { index, item ->
+                                    HomeEntranceItem(index, entranceReady) {
+                                        ConversionCard(
+                                            conversionType = item,
+                                            onClick = { onNavigateToConfig(item.id) },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                toolInfoType = item
+                                            },
+                                            onFavoriteToggle = { onToggleFavorite(item.id) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            sharedTransitionScope = sharedTransitionScope,
+                                            animatedVisibilityScope = animatedVisibilityScope,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -753,109 +977,350 @@ fun HomeScreenContent(
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.background)
                         .onGloballyPositioned { headerHeightPx = it.size.height }
-                        .padding(
-                            top = innerPadding.calculateTopPadding(),
-                            start = 16.dp,
-                            end = 16.dp,
-                            bottom = 8.dp
-                        )
                 ) {
-                    Text(
-                        text = "MorphDrop",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Drop. Transform. Done.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    MorphDropSearchBar(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        active = false,
-                        onActiveChange = { },
-                        focusRequester = focusRequester,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 4.dp)
-                    )
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        LazyRow(
-                            state = chipsListState,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(end = 32.dp, top = 4.dp, bottom = 4.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            item {
-                                FilterChip(
-                                    selected = selectedFilter == HomeFilter.ALL,
-                                    onClick = { selectedFilter = HomeFilter.ALL },
-                                    label = { Text("All ${ConversionType.defaultList.size}") },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "Show all ${ConversionType.defaultList.size} tools"
-                                    }
-                                )
-                            }
-                            item {
-                                FilterChip(
-                                    selected = selectedFilter == HomeFilter.FAVORITES,
-                                    onClick = { selectedFilter = HomeFilter.FAVORITES },
-                                    label = { Text("Favorites") },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Favorite,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "Show favorite tools, ${favoriteTypes.size} pinned"
-                                    }
-                                )
-                            }
-                            val categoryFilters = listOf(
-                                HomeFilter.CONVERSIONS to ConversionType.CATEGORY_CONVERSIONS,
-                                HomeFilter.PDF_TOOLS to ConversionType.CATEGORY_PDF_TOOLS,
-                                HomeFilter.IMAGE_TOOLS to ConversionType.CATEGORY_IMAGE_TOOLS,
-                                HomeFilter.AUDIO to ConversionType.CATEGORY_AUDIO,
-                                HomeFilter.ARCHIVES to ConversionType.CATEGORY_ARCHIVES
+                            .padding(
+                                // 16dp of breathing room above the title, under
+                                // the status bar (mockup v2). The header height
+                                // is measured, so the grid's top padding follows
+                                // automatically — no scroll behaviour changes.
+                                top = innerPadding.calculateTopPadding() + 16.dp,
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 8.dp
                             )
-                            categoryFilters.forEach { (filter, categoryName) ->
-                                val count = ConversionType.defaultList.count { it.category == categoryName }
+                    ) {
+                        Text(
+                            text = "MorphDrop",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = 27.sp,
+                                letterSpacing = (-0.5).sp,
+                                lineHeight = 30.sp
+                            ),
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        // "Done." sits on an ink chip with a lemon label,
+                        // Neo-Brutalist only — same words, same order, just
+                        // the accent. Under the System style it is plain text.
+                        val taglineText = if (isNeoBrutalist) {
+                            buildAnnotatedString {
+                                append("Drop. Transform. ")
+                                withStyle(
+                                    SpanStyle(
+                                        background = MaterialTheme.colorScheme.primary,
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    )
+                                ) { append(" Done. ") }
+                            }
+                        } else {
+                            AnnotatedString("Drop. Transform. Done.")
+                        }
+                        Text(
+                            text = taglineText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        // No search bar up here any more: search lives in
+                        // the bottom bar, opened from the button beside
+                        // the navbar. 12dp of air between the tagline
+                        // and the chips, now that the bar is gone.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp)
+                        ) {
+                            LazyRow(
+                                state = chipsListState,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(end = 32.dp, top = 4.dp, bottom = 4.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 item {
-                                    FilterChip(
-                                        selected = selectedFilter == filter,
-                                        onClick = { selectedFilter = filter },
-                                        label = { Text("$categoryName $count") },
+                                    BrutalistFilterChip(
+                                        selected = selectedFilter == HomeFilter.ALL,
+                                        onClick = { selectedFilter = HomeFilter.ALL },
+                                        label = "All ${ConversionType.defaultList.size}",
                                         modifier = Modifier.semantics {
-                                            contentDescription = "Filter by $categoryName, $count tools"
+                                            contentDescription = "Show all ${ConversionType.defaultList.size} tools"
                                         }
                                     )
                                 }
+                                item {
+                                    BrutalistFilterChip(
+                                        selected = selectedFilter == HomeFilter.FAVORITES,
+                                        onClick = { selectedFilter = HomeFilter.FAVORITES },
+                                        label = "Favorites",
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Favorite,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        },
+                                        modifier = Modifier.semantics {
+                                            contentDescription = "Show favorite tools, ${favoriteTypes.size} pinned"
+                                        }
+                                    )
+                                }
+                                val categoryFilters = listOf(
+                                    HomeFilter.CONVERSIONS to ConversionType.CATEGORY_CONVERSIONS,
+                                    HomeFilter.PDF_TOOLS to ConversionType.CATEGORY_PDF_TOOLS,
+                                    HomeFilter.IMAGE_TOOLS to ConversionType.CATEGORY_IMAGE_TOOLS,
+                                    HomeFilter.AUDIO to ConversionType.CATEGORY_AUDIO,
+                                    HomeFilter.ARCHIVES to ConversionType.CATEGORY_ARCHIVES
+                                )
+                                categoryFilters.forEach { (filter, categoryName) ->
+                                    val count = ConversionType.defaultList.count { it.category == categoryName }
+                                    item {
+                                        BrutalistFilterChip(
+                                            selected = selectedFilter == filter,
+                                            onClick = { selectedFilter = filter },
+                                            label = "$categoryName $count",
+                                            // The new categories keep a lemon
+                                            // tint while unselected, as in the
+                                            // mockup — Audio and Archives are
+                                            // the v1.7.0 additions.
+                                            unselectedContainerColor =
+                                                if (filter == HomeFilter.AUDIO || filter == HomeFilter.ARCHIVES) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface
+                                                },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = "Filter by $categoryName, $count tools"
+                                            }
+                                        )
+                                    }
+                                }
                             }
-                        }
-                        // Fade at the right edge: a hint the chip row
-                        // scrolls. The 32dp end padding keeps the last
-                        // chip out from under it, so it is never clipped.
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .width(28.dp)
-                                .height(40.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color.Transparent,
-                                            MaterialTheme.colorScheme.background
+                            // Fade at the right edge: a hint the chip row
+                            // scrolls. The 32dp end padding keeps the last
+                            // chip out from under it, so it is never clipped.
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .width(28.dp)
+                                    .height(40.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                MaterialTheme.colorScheme.background
+                                            )
                                         )
                                     )
+                            )
+                            // Fade at the left edge, the same effect: a
+                            // chip scrolled off the left edge fades out
+                            // instead of being sliced. Shown only once the
+                            // row has moved, so the first chip is never
+                            // dimmed at rest. A plain if, not
+                            // AnimatedVisibility: this Box sits inside a
+                            // Column, and the ColumnScope overload of
+                            // AnimatedVisibility is ambiguous there.
+                            if (chipsListState.firstVisibleItemIndex > 0 ||
+                                chipsListState.firstVisibleItemScrollOffset > 0
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .width(28.dp)
+                                        .height(40.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    MaterialTheme.colorScheme.background,
+                                                    Color.Transparent
+                                                )
+                                            )
+                                        )
                                 )
+                            }
+                        }
+                    }
+                    // Black rule under the header, Neo-Brutalist only —
+                    // the line every other screen already has under its
+                    // title. Under the System style the header stays
+                    // borderless, as before.
+                    if (isNeoBrutalist) {
+                        HorizontalDivider(
+                            thickness = 2.dp,
+                            color = MaterialTheme.colorScheme.outline
                         )
                     }
                 }
+            }
+            // Scrolled state, both themes: a slim bar with the name and
+            // the tagline inline beside it — the collapsed-header look
+            // History and Settings already have. The black rule under it
+            // stays Neo-Brutalist only; under the System style the bar
+            // is borderless, as the header is.
+            AnimatedVisibility(
+                visible = !headerVisible,
+                modifier = Modifier.align(Alignment.TopCenter),
+                enter = slideInVertically(
+                    initialOffsetY = { -it },
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeIn(
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { -it },
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeOut(
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .onGloballyPositioned { slimBarHeightPx = it.size.height }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = innerPadding.calculateTopPadding() + 12.dp,
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 12.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "MorphDrop",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Drop. Transform. Done.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    // Black rule under the bar, Neo-Brutalist only.
+                    if (isNeoBrutalist) {
+                        HorizontalDivider(
+                            thickness = 2.dp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                }
+            }
+            // Bottom search bar (redesign): lemon-filled while open, so
+            // it reads as active. It docks 8dp above the keyboard while
+            // typing and floats 16dp above the pill once the keyboard
+            // closes (the pill is 64dp + 16dp margin = 80dp tall).
+            AnimatedVisibility(
+                visible = searchOpen,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeIn(
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                ) + fadeOut(
+                    animationSpec = tween(
+                        durationMillis = headerMotionMillis,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            ) {
+                MorphDropSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    placeholderText = "Search 42 tools…",
+                    focusRequester = focusRequester,
+                    highlighted = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            // With the navigation rail (landscape /
+                            // tablet) there is no bottom pill to clear,
+                            // so the bar sits 16dp above the bottom
+                            // instead of floating 96dp up over the cards.
+                            bottom = if (imeVisible) 8.dp else if (hasNavigationRail) 16.dp else 96.dp
+                        )
+                )
+            }
+        }
+        // Tool-info popup overlay: a dim scrim over the blurred Home
+        // content, with the popup centered and sharp. Tap outside, the
+        // X, or Back closes it. The floating pill stays above the scrim
+        // (it is the app's persistent navigation, drawn by MainActivity)
+        // — tapping a tab navigates away and dismisses the popup.
+        if (toolInfoType != null) {
+            val tool = toolInfoType!!
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { toolInfoType = null }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                ToolInfoPopup(
+                    conversionType = tool,
+                    onOpenTool = {
+                        toolInfoType = null
+                        onNavigateToConfig(tool.id)
+                    },
+                    onQuickConvert = if (tool.id in DEDICATED_SCREEN_TOOL_IDS) {
+                        // Dedicated-screen tools open the same screen
+                        // either way, so no second button.
+                        null
+                    } else {
+                        {
+                            toolInfoType = null
+                            onQuickConvert(tool.id)
+                        }
+                    },
+                    onDismiss = { toolInfoType = null },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                )
             }
         }
     }
@@ -866,28 +1331,159 @@ private enum class HomeFilter {
     ALL, FAVORITES, CONVERSIONS, PDF_TOOLS, IMAGE_TOOLS, AUDIO, ARCHIVES
 }
 
+/** Collapsible section header (Design D): title + count + chevron. Tap toggles. */
+@Composable
+private fun CollapsibleSectionHeader(
+    title: String,
+    count: Int,
+    icon: ImageVector? = null,
+    collapsed: Boolean,
+    onToggle: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onToggle)
+            .padding(top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(
+            text = "$title ($count)",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            // Expanded: up chevron (tap collapses). Collapsed: down
+            // chevron (tap expands) — as in the Design D mockup.
+            imageVector = if (collapsed) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+            contentDescription = if (collapsed) "Expand $title" else "Collapse $title",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** One file-type tile peeking from a drop-zone corner (Gemini design). */
+@Composable
+private fun CornerFormatTile(
+    format: String,
+    rotation: Float,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = scheme.surface,
+        border = BorderStroke(1.5.dp, scheme.outline),
+        modifier = modifier.graphicsLayer { rotationZ = rotation }
+    ) {
+        Text(
+            text = format,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = scheme.onSurface,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+        )
+    }
+}
+
 /** Dashed drop-zone card that opens the system file picker. */
 @Composable
 private fun DropZoneCard(onPickFile: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    // Neo-Brutalist only: lemon fill (the primaryContainer pastel),
+    // dashed ink border and a hard offset shadow — the drop zone is
+    // the hero of the grid, so it carries the full brutalist
+    // treatment. Lemon, not lavender: the tool cards right below it
+    // are lavender, and the same fill made the box blend in.
+    // Under the System style it is the original soft card:
+    // primaryContainer at 0.35 alpha, a 2dp dashed primary border,
+    // no shadow. Copy is exactly as before, in both styles.
+    val brutalist = isNeoBrutalist
+    val shape = RoundedCornerShape(20.dp)
+    // Press feedback: sink + shadow compress under Neo-Brutalist,
+    // 0.97 scale under System (same shared helper as the tool cards).
+    val dropZoneInteractionSource = remember { MutableInteractionSource() }
+    val dropZonePressAmount by rememberPressAmount(dropZoneInteractionSource)
     Surface(
         onClick = onPickFile,
-        shape = RoundedCornerShape(20.dp),
-        color = scheme.primaryContainer.copy(alpha = 0.35f),
-        modifier = Modifier.fillMaxWidth()
+        interactionSource = dropZoneInteractionSource,
+        shape = shape,
+        color = if (brutalist) {
+            if (isDark) BrutalistLemonDark else BrutalistLemonLight
+        } else {
+            scheme.primaryContainer.copy(alpha = 0.35f)
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressTransform(dropZonePressAmount, brutalist)
+            .then(
+                if (brutalist) Modifier.hardShadow(
+                    shape,
+                    offset = pressedShadowOffset(dropZonePressAmount),
+                    color = MaterialTheme.brutalistShadowColor
+                ) else Modifier
+            )
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .dashedBorder(2.dp, scheme.primary.copy(alpha = 0.6f), 20.dp)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .dashedBorder(
+                    if (brutalist) 2.5.dp else 2.dp,
+                    if (brutalist) scheme.outline else scheme.primary.copy(alpha = 0.6f),
+                    20.dp
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // File-type tiles peeking from the corners (Gemini design),
+            // Neo-Brutalist only — under the System style the drop zone
+            // keeps its plain centred look.
+            if (brutalist) {
+                CornerFormatTile(
+                    format = "PDF",
+                    rotation = -8f,
+                    modifier = Modifier.align(Alignment.TopStart)
+                        .padding(start = 12.dp, top = 10.dp)
+                )
+                CornerFormatTile(
+                    format = "JPG",
+                    rotation = 7f,
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .padding(end = 12.dp, top = 10.dp)
+                )
+                CornerFormatTile(
+                    format = "PNG",
+                    rotation = 6f,
+                    modifier = Modifier.align(Alignment.BottomStart)
+                        .padding(start = 12.dp, bottom = 10.dp)
+                )
+                CornerFormatTile(
+                    format = "DOCX",
+                    rotation = -7f,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 12.dp, bottom = 10.dp)
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp)
+            ) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = scheme.primaryContainer,
-                    contentColor = scheme.onPrimaryContainer,
+                    color = if (brutalist) scheme.surface else scheme.primaryContainer,
+                    contentColor = if (brutalist) scheme.onSurface else scheme.onPrimaryContainer,
+                    border = if (brutalist) BorderStroke(2.dp, scheme.outline) else null,
                     modifier = Modifier.size(52.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -920,11 +1516,36 @@ private fun DropZoneCard(onPickFile: () -> Unit) {
 @Composable
 private fun FavoritesSeeAllCard(count: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    // Neo-Brutalist only: paper fill, ink border, hard offset shadow.
+    // Under the System style it is the original low-container card
+    // with a primary-colored label.
+    val brutalist = isNeoBrutalist
+    // Press feedback: sink + shadow compress under Neo-Brutalist,
+    // 0.97 scale under System (same shared helper as the tool cards).
+    val seeAllInteractionSource = remember { MutableInteractionSource() }
+    val seeAllPressAmount by rememberPressAmount(seeAllInteractionSource)
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
-        modifier = Modifier.width(110.dp)
+        interactionSource = seeAllInteractionSource,
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (brutalist) scheme.surface else scheme.surfaceContainerLow,
+            contentColor = scheme.onSurface
+        ),
+        border = if (brutalist) BorderStroke(2.5.dp, scheme.outline) else null,
+        elevation = if (brutalist) CardDefaults.cardElevation(defaultElevation = 0.dp)
+            else CardDefaults.cardElevation(),
+        modifier = Modifier
+            .width(110.dp)
+            .pressTransform(seeAllPressAmount, brutalist)
+            .then(
+                if (brutalist) Modifier.hardShadow(
+                    shape,
+                    offset = pressedShadowOffset(seeAllPressAmount),
+                    color = MaterialTheme.brutalistShadowColor
+                ) else Modifier
+            )
     ) {
         Box(
             modifier = Modifier
@@ -936,7 +1557,7 @@ private fun FavoritesSeeAllCard(count: Int, onClick: () -> Unit) {
                 text = "See all $count",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = scheme.primary
+                color = if (brutalist) scheme.onSurface else scheme.primary
             )
         }
     }
@@ -956,8 +1577,17 @@ private fun ToolPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth()
+            color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                    else MaterialTheme.colorScheme.surfaceContainerLow,
+            border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isNeoBrutalist) Modifier.hardShadow(
+                        RoundedCornerShape(24.dp),
+                        color = MaterialTheme.brutalistShadowColor
+                    ) else Modifier
+                )
         ) {
             Column(
                 modifier = Modifier

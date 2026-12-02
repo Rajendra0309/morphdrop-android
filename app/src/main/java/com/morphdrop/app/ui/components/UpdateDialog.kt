@@ -43,6 +43,9 @@ import com.morphdrop.app.data.updater.DownloadStatus
 import com.morphdrop.app.domain.model.UpdateInfo
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import java.util.Locale
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @Composable
 fun UpdateDialog(
@@ -73,13 +76,27 @@ fun UpdateDialog(
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .fillMaxHeight(0.85f)
-                    .clip(RoundedCornerShape(28.dp)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                )
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(28.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
+                // The shape is set here (not via a clip modifier):
+                // the border follows this shape, and the clip used to
+                // sit in front of the hard shadow, cutting the shadow
+                // off and leaving the border's corners mismatched
+                // against the dialog's outline. (Same fix as
+                // WhatsNewDialog.)
+                shape = RoundedCornerShape(28.dp),
+                color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = if (isNeoBrutalist) 0.dp else 6.dp,
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
+                         else BorderStroke(
+                             width = 1.dp,
+                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                         )
             ) {
                 Column(
                     modifier = Modifier
@@ -111,6 +128,7 @@ fun UpdateDialog(
                         Surface(
                             shape = CircleShape,
                             color = headerBgColor,
+                            border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -140,7 +158,8 @@ fun UpdateDialog(
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                                    border = if (isNeoBrutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                             else BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -190,11 +209,13 @@ fun UpdateDialog(
                             .weight(1f)
                             .fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                        )
+                        color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                                 else BorderStroke(
+                                     1.dp,
+                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                 )
                     ) {
                         Box(
                             modifier = Modifier
@@ -238,53 +259,53 @@ fun UpdateDialog(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (skipThisVersionChecked) onSkipVersion()
-                                    onDismiss()
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(26.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            ) {
-                                Text(
-                                    text = "Later",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            if (maxWidth < 340.dp) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    MorphButton(
+                                        text = "Update Now",
+                                        onClick = onDownload,
+                                        variant = MorphButtonVariant.Primary,
+                                        leadingIcon = Icons.Default.Download,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    MorphButton(
+                                        text = "Later",
+                                        onClick = {
+                                            if (skipThisVersionChecked) onSkipVersion()
+                                            onDismiss()
+                                        },
+                                        variant = MorphButtonVariant.Secondary,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MorphButton(
+                                        text = "Later",
+                                        onClick = {
+                                            if (skipThisVersionChecked) onSkipVersion()
+                                            onDismiss()
+                                        },
+                                        variant = MorphButtonVariant.Secondary,
+                                        modifier = Modifier.weight(1f)
+                                    )
 
-                            Button(
-                                onClick = onDownload,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(26.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Download,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Update Now",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
-                                )
+                                    MorphButton(
+                                        text = "Update Now",
+                                        onClick = onDownload,
+                                        variant = MorphButtonVariant.Primary,
+                                        leadingIcon = Icons.Default.Download,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -361,23 +382,12 @@ fun UpdateDialog(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            FilledTonalButton(
+                            MorphButton(
+                                text = "Download in Background",
                                 onClick = onDismiss,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(24.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            ) {
-                                Text(
-                                    text = "Download in Background",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                                variant = MorphButtonVariant.Secondary,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
 
@@ -390,7 +400,8 @@ fun UpdateDialog(
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.errorContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f)),
+                                border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                                         else BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -420,36 +431,20 @@ fun UpdateDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                OutlinedButton(
+                                MorphButton(
+                                    text = "Later",
                                     onClick = onDismiss,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(52.dp),
-                                    shape = RoundedCornerShape(26.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                ) {
-                                    Text("Later", fontWeight = FontWeight.SemiBold)
-                                }
+                                    variant = MorphButtonVariant.Secondary,
+                                    modifier = Modifier.weight(1f)
+                                )
 
-                                Button(
+                                MorphButton(
+                                    text = "Retry",
                                     onClick = onDownload,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(52.dp),
-                                    shape = RoundedCornerShape(26.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Retry", fontWeight = FontWeight.Bold)
-                                }
+                                    variant = MorphButtonVariant.Primary,
+                                    leadingIcon = Icons.Default.Refresh,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }

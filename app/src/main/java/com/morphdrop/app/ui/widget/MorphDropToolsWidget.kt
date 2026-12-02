@@ -130,10 +130,13 @@ private fun ToolsWidgetContainer(
             .background(GlanceTheme.colors.widgetBackground)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        // --- Header: 4-Square Quick Tools Icon + Quick Actions Title ---
+        // --- Header: 4-Square Quick Tools Icon + Quick Actions Title, on a pastel band ---
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
+                .cornerRadius(12.dp)
+                .background(GlanceTheme.colors.primaryContainer)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
                 .padding(bottom = 6.dp)
                 .clickable(actionStartActivity(openAppIntent)),
             verticalAlignment = Alignment.CenterVertically

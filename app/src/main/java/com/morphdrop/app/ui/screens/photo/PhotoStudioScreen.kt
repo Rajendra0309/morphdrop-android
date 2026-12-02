@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +40,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -76,12 +79,18 @@ import com.morphdrop.app.ui.screens.result.OutputFileItem
 import com.morphdrop.app.ui.screens.result.ResultScreenContent
 import com.morphdrop.app.ui.screens.result.ResultUiState
 import com.morphdrop.app.util.FileHelper
+import androidx.compose.foundation.BorderStroke
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhotoStudioScreen(
     onNavigateBack: () -> Unit,
-    viewModel: PhotoStudioViewModel = hiltViewModel()
+    viewModel: PhotoStudioViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -200,7 +209,9 @@ fun PhotoStudioScreen(
                 onFillFrameChange = viewModel::setFillFrame,
                 onBackgroundChange = viewModel::setBackground,
                 onSizeLimitChange = viewModel::setSizeLimit,
-                onCustomSizeKbChange = viewModel::setCustomSizeKb
+                onCustomSizeKbChange = viewModel::setCustomSizeKb,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
             )
         }
     }
@@ -220,8 +231,21 @@ private fun PhotoStudioContent(
     onFillFrameChange: (Boolean) -> Unit,
     onBackgroundChange: (Int) -> Unit,
     onSizeLimitChange: (Int) -> Unit,
-    onCustomSizeKbChange: (String) -> Unit
+    onCustomSizeKbChange: (String) -> Unit,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-photo_studio"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val scrollState = rememberScrollState()
 
@@ -239,8 +263,21 @@ private fun PhotoStudioContent(
             )
         },
         bottomBar = {
-            Surface(shadowElevation = 6.dp, color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            // Neo-Brutalist only: the bottom bar carries the 2dp ink
+            // rule on top, like the top bar. Under the System style
+            // it keeps its soft elevation.
+            Column {
+                if (isNeoBrutalist) {
+                    HorizontalDivider(
+                        thickness = 2.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+                Surface(
+                    shadowElevation = if (isNeoBrutalist) 0.dp else 6.dp,
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     if (state.targetWidth > 0 && state.targetHeight > 0) {
                         Text(
                             text = "Output: ${state.targetWidth} × ${state.targetHeight} px · JPG" +
@@ -258,12 +295,14 @@ private fun PhotoStudioContent(
                     )
                 }
             }
+            }
         }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .imePadding()
                 .padding(horizontal = 16.dp)
                 .verticalScroll(scrollState),
@@ -312,9 +351,20 @@ private fun PhotoStudioContent(
 
             // Preview / picker card
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(24.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                     else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     val preview = state.previewBitmap

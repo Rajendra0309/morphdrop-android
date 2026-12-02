@@ -15,6 +15,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -76,6 +78,9 @@ import io.noties.markwon.image.coil.CoilImagesPlugin
 import io.noties.markwon.linkify.LinkifyPlugin
 import kotlinx.coroutines.delay
 import java.io.File
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,8 +88,21 @@ fun MarkdownEditorScreen(
     uriString: String? = null,
     isNew: Boolean = false,
     onNavigateBack: () -> Unit = {},
-    viewModel: MarkdownEditorViewModel = hiltViewModel()
+    viewModel: MarkdownEditorViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-markdown_editor"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val state by viewModel.uiState.collectAsState()
@@ -248,6 +266,7 @@ fun MarkdownEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
         ) {
             when {
                 state.isLoading -> {
@@ -267,10 +286,18 @@ fun MarkdownEditorScreen(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .then(
+                                        if (isNeoBrutalist) Modifier.hardShadow(
+                                            RoundedCornerShape(16.dp),
+                                            color = MaterialTheme.brutalistShadowColor
+                                        ) else Modifier
+                                    ),
                                 shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
+                                         else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                             ) {
                                 MarkdownEditorPane(
                                     state = state,
@@ -283,10 +310,18 @@ fun MarkdownEditorScreen(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .then(
+                                        if (isNeoBrutalist) Modifier.hardShadow(
+                                            RoundedCornerShape(16.dp),
+                                            color = MaterialTheme.brutalistShadowColor
+                                        ) else Modifier
+                                    ),
                                 shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
+                                         else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                             ) {
                                 MarkdownPreviewPane(
                                     markdownText = debouncedMarkdown,
@@ -304,10 +339,18 @@ fun MarkdownEditorScreen(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxWidth(),
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (isNeoBrutalist) Modifier.hardShadow(
+                                            RoundedCornerShape(16.dp),
+                                            color = MaterialTheme.brutalistShadowColor
+                                        ) else Modifier
+                                    ),
                                 shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
+                                         else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                             ) {
                                 MarkdownEditorPane(
                                     state = state,
@@ -320,10 +363,18 @@ fun MarkdownEditorScreen(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxWidth(),
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (isNeoBrutalist) Modifier.hardShadow(
+                                            RoundedCornerShape(16.dp),
+                                            color = MaterialTheme.brutalistShadowColor
+                                        ) else Modifier
+                                    ),
                                 shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
+                                         else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                             ) {
                                 MarkdownPreviewPane(
                                     markdownText = debouncedMarkdown,
@@ -363,7 +414,8 @@ fun MarkdownEditorScreen(
                     color = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
-                    shadowElevation = 4.dp,
+                    shadowElevation = if (isNeoBrutalist) 0.dp else 4.dp,
+                    border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 ) {
                     Row(
@@ -737,12 +789,20 @@ private fun EditorTopAppBar(
             // Elegant M3 Pill for Document Title (tap to rename, hold for complete name toast)
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                         else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(end = 4.dp)
                     .clip(RoundedCornerShape(18.dp))
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(18.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    )
                     .combinedClickable(
                         onClick = onRequestRename,
                         onLongClick = {
@@ -772,7 +832,8 @@ private fun EditorTopAppBar(
                     Spacer(modifier = Modifier.width(6.dp))
                     Surface(
                         color = if (state.hasUnsavedChanges) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(6.dp)
+                        shape = RoundedCornerShape(6.dp),
+                        border = if (isNeoBrutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null
                     ) {
                         Text(
                             text = if (state.hasUnsavedChanges) "Modified" else ".md",

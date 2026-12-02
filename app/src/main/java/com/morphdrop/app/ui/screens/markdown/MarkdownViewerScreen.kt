@@ -93,7 +93,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.morphdrop.app.domain.model.ReadingMode
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import io.noties.markwon.AbstractMarkwonPlugin
 import io.noties.markwon.Markwon
 import io.noties.markwon.core.MarkwonTheme
@@ -828,11 +831,19 @@ fun MarkdownViewerContent(
                             // Balanced, elegant pill-shaped search input field
                             Surface(
                                 shape = RoundedCornerShape(24.dp),
-                                color = if (state.readingMode == ReadingMode.NIGHT) Color(0xFF21262D) else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(0.5.dp, if (state.readingMode == ReadingMode.NIGHT) Color(0xFF38444D) else borderColor.copy(alpha = 0.5f)),
+                                color = if (isNeoBrutalist && state.readingMode != ReadingMode.NIGHT) MaterialTheme.colorScheme.surface
+                                        else if (state.readingMode == ReadingMode.NIGHT) Color(0xFF21262D) else MaterialTheme.colorScheme.surfaceVariant,
+                                border = if (isNeoBrutalist && state.readingMode != ReadingMode.NIGHT) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                                         else BorderStroke(0.5.dp, if (state.readingMode == ReadingMode.NIGHT) Color(0xFF38444D) else borderColor.copy(alpha = 0.5f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(42.dp)
+                                    .then(
+                                        if (isNeoBrutalist && state.readingMode != ReadingMode.NIGHT) Modifier.hardShadow(
+                                            RoundedCornerShape(24.dp),
+                                            color = MaterialTheme.brutalistShadowColor
+                                        ) else Modifier
+                                    )
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -1155,6 +1166,13 @@ fun MarkdownViewerContent(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        ),
+                        border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                        modifier = Modifier.then(
+                            if (isNeoBrutalist) Modifier.hardShadow(
+                                RoundedCornerShape(12.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
                         )
                     ) {
                         Column(

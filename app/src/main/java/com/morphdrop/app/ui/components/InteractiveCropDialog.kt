@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.morphdrop.app.ui.utils.rememberHapticHelper
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.util.FileHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -160,6 +161,10 @@ fun InteractiveCropDialog(
     ) {
         Scaffold(
             topBar = {
+                // Neo-Brutalist only: the dialog toolbar carries the
+                // 2dp ink rule under it. Under the System style it
+                // stays as it was.
+                Column {
                 TopAppBar(
                     title = { Text("Edit Crop", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
                     modifier = Modifier.statusBarsPadding(),
@@ -195,11 +200,29 @@ fun InteractiveCropDialog(
                         }
                     }
                 )
+                if (isNeoBrutalist) {
+                    HorizontalDivider(
+                        thickness = 2.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+                }
             },
             bottomBar = {
+                // Neo-Brutalist only: the ratio bar carries the 2dp
+                // ink rule on top. Under the System style it keeps
+                // its soft elevation.
+                Column {
+                    if (isNeoBrutalist) {
+                        HorizontalDivider(
+                            thickness = 2.dp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                 Surface(
-                    tonalElevation = 3.dp,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = if (isNeoBrutalist) 0.dp else 3.dp,
+                    color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
@@ -224,6 +247,7 @@ fun InteractiveCropDialog(
                             )
                         }
                     }
+                }
                 }
             }
         ) { padding ->
@@ -370,8 +394,10 @@ private fun RatioItem(
             shape = RoundedCornerShape(12.dp),
             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                width = if (isSelected) 2.dp else if (isNeoBrutalist) 1.5.dp else 1.dp,
+                color = if (isNeoBrutalist) MaterialTheme.colorScheme.outline
+                        else if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant
             ),
             modifier = Modifier.size(56.dp)
         ) {

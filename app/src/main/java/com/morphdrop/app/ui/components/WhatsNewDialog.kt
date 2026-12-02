@@ -16,7 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -30,6 +29,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.morphdrop.app.domain.model.WhatsNewInfo
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @Composable
 fun WhatsNewDialog(
@@ -48,13 +50,26 @@ fun WhatsNewDialog(
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .fillMaxHeight(0.85f)
-                    .clip(RoundedCornerShape(28.dp)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                )
+                    .then(
+                        if (isNeoBrutalist) Modifier.hardShadow(
+                            RoundedCornerShape(28.dp),
+                            color = MaterialTheme.brutalistShadowColor
+                        ) else Modifier
+                    ),
+                // The shape is set here (not via a clip modifier):
+                // the border follows this shape, and the clip used to
+                // sit in front of the hard shadow, cutting the shadow
+                // off and leaving the border's corners mismatched
+                // against the dialog's outline.
+                shape = RoundedCornerShape(28.dp),
+                color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = if (isNeoBrutalist) 0.dp else 6.dp,
+                border = if (isNeoBrutalist) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
+                         else BorderStroke(
+                             width = 1.dp,
+                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                         )
             ) {
                 Column(
                     modifier = Modifier
@@ -69,6 +84,7 @@ fun WhatsNewDialog(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
+                            border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -97,7 +113,8 @@ fun WhatsNewDialog(
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                                    border = if (isNeoBrutalist) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                                             else BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                                 ) {
                                     Text(
                                         text = "v${whatsNewInfo.versionName.removePrefix("v").removePrefix("V")}",
@@ -124,11 +141,13 @@ fun WhatsNewDialog(
                             .weight(1f)
                             .fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                        )
+                        color = if (isNeoBrutalist) MaterialTheme.colorScheme.surface
+                                else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                                 else BorderStroke(
+                                     1.dp,
+                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                 )
                     ) {
                         Box(
                             modifier = Modifier
@@ -143,24 +162,11 @@ fun WhatsNewDialog(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // Action Button
-                    Button(
+                    MorphButton(
+                        text = "Awesome, Got It!",
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(25.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Text(
-                            text = "Awesome, Got It!",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                    }
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }

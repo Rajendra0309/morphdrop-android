@@ -152,7 +152,7 @@
             android:name=".PdfViewerActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.MorphDrop">
+            android:theme="@style/Theme.MorphDrop.PdfViewer">
             <intent-filter tools:ignore="AppLinkUrlError">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

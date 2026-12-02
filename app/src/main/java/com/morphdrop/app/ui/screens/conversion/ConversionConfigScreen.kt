@@ -6,11 +6,15 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,12 +50,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -72,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -94,8 +98,11 @@ import com.morphdrop.app.domain.model.ConversionType
 import com.morphdrop.app.domain.model.FileMetadata
 import com.morphdrop.app.domain.model.FileType
 import com.morphdrop.app.domain.model.MetadataEditParams
+import com.morphdrop.app.ui.components.BrutalistFilterChip
 import com.morphdrop.app.ui.components.ErrorBanner
 import com.morphdrop.app.ui.components.FormatChip
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.components.ImageWorkbenchGrid
 import com.morphdrop.app.ui.components.InteractiveCropDialog
 import com.morphdrop.app.ui.components.MorphButton
@@ -108,6 +115,7 @@ import com.morphdrop.app.ui.components.WorkbenchImageItem
 import com.morphdrop.app.ui.components.dashedBorder
 import com.morphdrop.app.ui.screens.conversion.components.MetadataInspectorView
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.theme.morphColors
 import com.morphdrop.app.util.FileHelper
 import kotlinx.coroutines.Dispatchers
@@ -124,6 +132,11 @@ fun ConversionConfigScreen(
     onNavigateBack: () -> Unit = {},
     onNavigateToProcessing: (conversionTypeId: String, workId: String) -> Unit = { _, _ -> },
     viewModel: ConversionConfigViewModel = hiltViewModel(),
+    /** The tool's id, from the route — the shared-element key, so the
+     * config screen morphs in from its Home card ("tool-<id>"). */
+    toolId: String = "",
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -177,9 +190,15 @@ fun ConversionConfigScreen(
         isAppendingFiles = false
     }
 
-    LaunchedEffect(Unit) {
+    // The file picker only opens by itself for a quick conversion
+    // (autoStart): "Open tool" and a plain tap on a Home card open the
+    // config so the user can see the tool and its options first, and
+    // the picker waits for a tap on the file area. Quick convert jumps
+    // straight to picking a file, then auto-starts with the saved
+    // preset (the effect below).
+    LaunchedEffect(autoStart) {
         val hasIncomingUri = !initialUri.isNullOrBlank() || state.hasInitialUri
-        if (!hasAutoLaunchedPicker && !hasIncomingUri && state.selectedFileUris.isEmpty() && state.workbenchImageItems.isEmpty()) {
+        if (autoStart && !hasAutoLaunchedPicker && !hasIncomingUri && state.selectedFileUris.isEmpty() && state.workbenchImageItems.isEmpty()) {
             hasAutoLaunchedPicker = true
             if (isImageConversion) {
                 imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -298,7 +317,10 @@ fun ConversionConfigScreen(
         },
         onClearError = viewModel::clearError,
         onRemoveFiles = viewModel::removeSelectedFiles,
-        onReloadMetadata = viewModel::loadMetadata
+        onReloadMetadata = viewModel::loadMetadata,
+        toolId = toolId,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
     )
 
     if (activeCropItem != null) {
@@ -459,11 +481,24 @@ fun ConversionConfigScreenContent(
     onReloadMetadata: (Context, Uri) -> Unit = { _, _ -> },
     onTrimStartChanged: (String) -> Unit = {},
     onTrimEndChanged: (String) -> Unit = {},
-    onConvert: () -> Unit
+    onConvert: () -> Unit,
+    toolId: String = "",
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var showAdvancedSettings by remember { mutableStateOf(false) }
     val metaContext = LocalContext.current
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<id>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null && toolId.isNotBlank()) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-$toolId"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
 
     MorphScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -481,6 +516,7 @@ fun ConversionConfigScreenContent(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .imePadding()
+                .then(sharedModifier)
         ) {
             Column(
                 modifier = Modifier
@@ -617,10 +653,10 @@ fun ConversionConfigScreenContent(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.availableOutputFormats.forEach { format ->
                                 val isSelected = state.outputFormat == format
-                                FilterChip(
+                                BrutalistFilterChip(
                                     selected = isSelected,
                                     onClick = { onOutputFormatChanged(format) },
-                                    label = { Text(format.uppercase()) }
+                                    label = format.uppercase()
                                 )
                             }
                         }
@@ -643,15 +679,15 @@ fun ConversionConfigScreenContent(
                 if (state.conversionType?.id == "ocr_searchable_pdf") {
                     ConfigSection(title = "Text Language") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            BrutalistFilterChip(
                                 selected = state.ocrScript == "LATIN",
                                 onClick = { onOcrScriptChanged("LATIN") },
-                                label = { Text("Latin (English)") }
+                                label = "Latin (English)"
                             )
-                            FilterChip(
+                            BrutalistFilterChip(
                                 selected = state.ocrScript == "DEVANAGARI",
                                 onClick = { onOcrScriptChanged("DEVANAGARI") },
-                                label = { Text("Devanagari (Hindi)") }
+                                label = "Devanagari (Hindi)"
                             )
                         }
                         Text(
@@ -763,10 +799,10 @@ fun ConversionConfigScreenContent(
                             sizePresets.chunked(2).forEach { rowPresets ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     rowPresets.forEach { (id, label) ->
-                                        FilterChip(
+                                        BrutalistFilterChip(
                                             selected = state.compressionPreset == id,
                                             onClick = { onCompressionPresetSelected(id) },
-                                            label = { Text(label) }
+                                            label = label
                                         )
                                     }
                                 }
@@ -801,13 +837,12 @@ fun ConversionConfigScreenContent(
 
                 // Advanced Settings ExpandableCard for Image Tools
                 if (isImageConversion) {
-                    OutlinedButton(
+                    MorphButton(
+                        text = if (showAdvancedSettings) "Hide Advanced Settings" else "Show Advanced Settings",
                         onClick = { showAdvancedSettings = !showAdvancedSettings },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Text(if (showAdvancedSettings) "Hide Advanced Settings" else "Show Advanced Settings")
-                    }
+                        variant = MorphButtonVariant.Secondary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     AnimatedVisibility(visible = showAdvancedSettings) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -879,12 +914,11 @@ fun ConversionConfigScreenContent(
                                     "Low" to "Low"
                                 )
                                 pdfPresets.forEach { (id, label) ->
-                                    FilterChip(
+                                    BrutalistFilterChip(
                                         selected = state.compressionPreset == id,
                                         onClick = { onPdfCompressionPresetSelected(id) },
-                                        label = { Text(label) },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(12.dp)
+                                        label = label,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
@@ -990,47 +1024,58 @@ fun ConversionConfigScreenContent(
 
         // Sticky bottom Convert CTA — always reachable, no scroll needed.
         if (state.conversionType?.id != "metadata_editor") {
+            val brutalist = isNeoBrutalist
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp
+                tonalElevation = if (brutalist) 0.dp else 3.dp
             ) {
-                // The visible label names the format that will actually be
-                // produced when the tool offers a choice (e.g. "Convert to
-                // WEBP"); single-format tools keep the plain label, and the
-                // accessibility description always names the target.
-                // Archive tools don't convert anything, so they name the
-                // action instead: "Extract", "Create ZIP", "Create TAR.GZ".
-                val toolId = state.conversionType?.id
-                val archiveLabel = when (toolId) {
-                    in ConversionConfigViewModel.ARCHIVE_EXTRACT_TOOL_IDS -> "Extract"
-                    "zip_create" -> "Create ZIP"
-                    "tar_create" -> "Create TAR.GZ"
-                    else -> null
-                }
-                val convertTarget = state.conversionType?.let {
-                    if (state.availableOutputFormats.size > 1) {
-                        state.outputFormat.uppercase()
-                    } else {
-                        it.outputType.displayName
+                Column {
+                    // Hard ink rule under the content, Neo-Brutalist only —
+                    // the same divider the top app bar carries.
+                    if (brutalist) {
+                        HorizontalDivider(
+                            thickness = 2.dp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
                     }
-                }
-                MorphButton(
-                    text = archiveLabel
-                        ?: if (state.availableOutputFormats.size > 1 && convertTarget != null) {
-                            "Convert to $convertTarget"
+                    // The visible label names the format that will actually be
+                    // produced when the tool offers a choice (e.g. "Convert to
+                    // WEBP"); single-format tools keep the plain label, and the
+                    // accessibility description always names the target.
+                    // Archive tools don't convert anything, so they name the
+                    // action instead: "Extract", "Create ZIP", "Create TAR.GZ".
+                    val toolId = state.conversionType?.id
+                    val archiveLabel = when (toolId) {
+                        in ConversionConfigViewModel.ARCHIVE_EXTRACT_TOOL_IDS -> "Extract"
+                        "zip_create" -> "Create ZIP"
+                        "tar_create" -> "Create TAR.GZ"
+                        else -> null
+                    }
+                    val convertTarget = state.conversionType?.let {
+                        if (state.availableOutputFormats.size > 1) {
+                            state.outputFormat.uppercase()
                         } else {
-                            "Convert"
-                        },
-                    onClick = onConvert,
-                    enabled = state.isConvertEnabled,
-                    variant = MorphButtonVariant.Primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    contentDescription = archiveLabel
-                        ?: convertTarget?.let { "Convert to $it" }
-                )
+                            it.outputType.displayName
+                        }
+                    }
+                    MorphButton(
+                        text = archiveLabel
+                            ?: if (state.availableOutputFormats.size > 1 && convertTarget != null) {
+                                "Convert to $convertTarget"
+                            } else {
+                                "Convert"
+                            },
+                        onClick = onConvert,
+                        enabled = state.isConvertEnabled,
+                        variant = MorphButtonVariant.Primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        contentDescription = archiveLabel
+                            ?: convertTarget?.let { "Convert to $it" }
+                    )
+                }
             }
         }
     }
@@ -1064,11 +1109,19 @@ private fun FileDropZone(
     val hasFile = state.selectedFileUris.isNotEmpty()
     val ext = state.selectedFileName.substringAfterLast('.', "").lowercase()
     val isExcel = state.conversionType?.id == "excel_to_pdf" || ext in listOf("xlsx", "xls", "csv")
+    val brutalist = isNeoBrutalist
+    val cardShape = RoundedCornerShape(if (brutalist) 12.dp else 24.dp)
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = scheme.surfaceContainerLow
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (brutalist) Modifier.hardShadow(cardShape, color = MaterialTheme.brutalistShadowColor)
+                else Modifier
+            ),
+        shape = cardShape,
+        color = if (brutalist) scheme.surface else scheme.surfaceContainerLow,
+        border = if (brutalist) BorderStroke(3.dp, scheme.outline) else null
     ) {
         Column {
             // Preview area — or the empty drop-zone prompt.
@@ -1078,18 +1131,36 @@ private fun FileDropZone(
                         .fillMaxWidth()
                         .height(200.dp)
                         .padding(16.dp)
-                        .dashedBorder(2.dp, scheme.primary.copy(alpha = 0.6f), 16.dp)
+                        .dashedBorder(2.dp, if (brutalist) scheme.outline else scheme.primary.copy(alpha = 0.6f), 16.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(role = Role.Button, onClick = { onPickFile(false) }),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.UploadFile,
-                            contentDescription = null,
-                            modifier = Modifier.size(44.dp),
-                            tint = scheme.primary
-                        )
+                        if (brutalist) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = scheme.surface,
+                                border = BorderStroke(2.dp, scheme.outline),
+                                modifier = Modifier.size(64.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.UploadFile,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(28.dp),
+                                        tint = scheme.primary
+                                    )
+                                }
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.UploadFile,
+                                contentDescription = null,
+                                modifier = Modifier.size(44.dp),
+                                tint = scheme.primary
+                            )
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (isExcel) "Select Excel Spreadsheet (.xlsx, .xls, .csv)"
@@ -1114,7 +1185,12 @@ private fun FileDropZone(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp)
-                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                        .clip(
+                            RoundedCornerShape(
+                                topStart = if (brutalist) 12.dp else 24.dp,
+                                topEnd = if (brutalist) 12.dp else 24.dp
+                            )
+                        )
                 ) {
                     if (isExcel) {
                         ExcelPreviewCard(
@@ -1127,14 +1203,14 @@ private fun FileDropZone(
                             contentDescription = "Selected file preview",
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(scheme.surfaceContainerHigh),
+                                .background(if (brutalist) scheme.surface else scheme.surfaceContainerHigh),
                             contentScale = ContentScale.Fit
                         )
                     } else {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(scheme.surfaceContainerHigh),
+                                .background(if (brutalist) scheme.surface else scheme.surfaceContainerHigh),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -1231,12 +1307,24 @@ private fun FileDropZone(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // "Change" used to squeeze to "Cha": the row is
+                    // Change + Add More + Remove, and each button carried
+                    // a 20dp icon + 24dp side padding. Dropping the icons
+                    // and tightening the side padding to 12dp on this row
+                    // only lets all three size to their content. The
+                    // "Select File" state (one button, full width) keeps
+                    // its icon and roomy padding.
                     MorphButton(
                         text = if (hasFile) "Change" else "Select File",
                         onClick = { onPickFile(false) },
                         variant = MorphButtonVariant.Secondary,
                         modifier = Modifier.weight(1f),
-                        leadingIcon = Icons.Default.UploadFile
+                        leadingIcon = if (hasFile) null else Icons.Default.UploadFile,
+                        contentPadding = if (hasFile) {
+                            PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                        } else {
+                            PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                        }
                     )
                     // Add More is for every multi-file tool, not just
                     // Merge PDF: without it, Create ZIP / Create TAR.GZ
@@ -1252,7 +1340,7 @@ private fun FileDropZone(
                             onClick = { onPickFile(true) },
                             variant = MorphButtonVariant.Secondary,
                             modifier = Modifier.weight(1f),
-                            leadingIcon = Icons.Default.Add
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                         )
                     }
                     if (hasFile) {
@@ -1303,10 +1391,10 @@ private fun ResizeOptionsContent(
     val resizeOptions = listOf("Original", "50%", "25%", "Custom")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         resizeOptions.forEach { option ->
-            FilterChip(
+            BrutalistFilterChip(
                 selected = state.resizeOption == option,
                 onClick = { onResizeOptionSelected(option) },
-                label = { Text(option) }
+                label = option
             )
         }
     }
@@ -1356,15 +1444,47 @@ private fun NamePatternField(value: String, onValueChange: (String) -> Unit) {
     }
 }
 
+/**
+ * One option group. Neo-Brutalist only: the group becomes a paper card
+ * (ink border, hard shadow) — the options inside sit on its surface.
+ * Under the System style this is the original bare title + content, so
+ * the inner cards of ArchivePreview / Security / Unlock keep their own
+ * shells there (they go transparent here, see those composables).
+ */
 @Composable
 private fun ConfigSection(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-        content()
+    val scheme = MaterialTheme.colorScheme
+    if (isNeoBrutalist) {
+        val shape = RoundedCornerShape(12.dp)
+        Surface(
+            shape = shape,
+            color = scheme.surface,
+            border = BorderStroke(2.5.dp, scheme.outline),
+            modifier = Modifier
+                .fillMaxWidth()
+                .hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                content()
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            content()
+        }
     }
 }
 
@@ -1381,11 +1501,20 @@ private fun ArchivePreviewView(
     error: String?
 ) {
     ConfigSection(title = "Contents") {
+        // The section card is the shell under Neo-Brutalist: this inner
+        // card goes transparent (and unpadded) there so the border and
+        // shadow appear exactly once. Under System it is the original card.
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(
+                containerColor = if (isNeoBrutalist) Color.Transparent
+                else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(if (isNeoBrutalist) 0.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 when {
                     isLoading -> {
                         Row(
@@ -1462,11 +1591,19 @@ private fun SecurityCockpit(
     onAllowEditingChange: (Boolean) -> Unit
 ) {
     ConfigSection(title = "Security Cockpit") {
+        // Transparent inner card under Neo-Brutalist — the section card
+        // is the shell (see ArchivePreviewView).
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(
+                containerColor = if (isNeoBrutalist) Color.Transparent
+                else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                modifier = Modifier.padding(if (isNeoBrutalist) 0.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 var passwordVisible by remember { mutableStateOf(false) }
                 OutlinedTextField(
                     value = password,
@@ -1547,11 +1684,19 @@ private fun UnlockCockpit(
     onPasswordChange: (String) -> Unit
 ) {
     ConfigSection(title = "Unlock Settings") {
+        // Transparent inner card under Neo-Brutalist — the section card
+        // is the shell (see ArchivePreviewView).
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(
+                containerColor = if (isNeoBrutalist) Color.Transparent
+                else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                modifier = Modifier.padding(if (isNeoBrutalist) 0.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 var passwordVisible by remember { mutableStateOf(false) }
                 OutlinedTextField(
                     value = password,
@@ -1655,7 +1800,17 @@ private fun ExcelPreviewCard(
                 shape = RoundedCornerShape(18.dp),
                 color = scheme.secondaryContainer,
                 contentColor = scheme.onSecondaryContainer,
-                modifier = Modifier.size(72.dp)
+                border = if (isNeoBrutalist) BorderStroke(2.dp, scheme.outline) else null,
+                modifier = Modifier
+                    .size(72.dp)
+                    .then(
+                        if (isNeoBrutalist) {
+                            Modifier.hardShadow(
+                                RoundedCornerShape(18.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            )
+                        } else Modifier
+                    )
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1680,7 +1835,8 @@ private fun ExcelPreviewCard(
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = scheme.primaryContainer,
-                contentColor = scheme.onPrimaryContainer
+                contentColor = scheme.onPrimaryContainer,
+                border = if (isNeoBrutalist) BorderStroke(1.5.dp, scheme.outline) else null
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -2037,10 +2193,20 @@ private fun MediaLocationPermissionBanner(
     onDismiss: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val brutalist = isNeoBrutalist
+    val shape = RoundedCornerShape(16.dp)
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.secondaryContainer.copy(alpha = 0.55f)),
-        modifier = Modifier.fillMaxWidth()
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (brutalist) scheme.surface else scheme.secondaryContainer.copy(alpha = 0.55f)
+        ),
+        border = if (brutalist) BorderStroke(2.5.dp, scheme.outline) else null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (brutalist) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+                else Modifier
+            )
     ) {
         Row(
             modifier = Modifier
@@ -2050,7 +2216,8 @@ private fun MediaLocationPermissionBanner(
         ) {
             Surface(
                 shape = CircleShape,
-                color = scheme.secondary.copy(alpha = 0.16f),
+                color = if (brutalist) scheme.surface else scheme.secondary.copy(alpha = 0.16f),
+                border = if (brutalist) BorderStroke(2.dp, scheme.outline) else null,
                 modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -2083,13 +2250,12 @@ private fun MediaLocationPermissionBanner(
                         variant = MorphButtonVariant.Primary,
                         modifier = Modifier.height(40.dp)
                     )
-                    OutlinedButton(
+                    MorphButton(
+                        text = "Not now",
                         onClick = onDismiss,
-                        modifier = Modifier.height(40.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Not now")
-                    }
+                        variant = MorphButtonVariant.Secondary,
+                        modifier = Modifier.height(40.dp)
+                    )
                 }
             }
         }

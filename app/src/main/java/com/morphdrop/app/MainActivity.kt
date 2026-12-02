@@ -9,6 +9,7 @@ import android.view.View
 import android.view.animation.AnticipateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -49,6 +50,7 @@ import com.morphdrop.app.ui.components.WhatsNewDialog
 import com.morphdrop.app.ui.navigation.NavGraph
 import com.morphdrop.app.ui.navigation.Screen
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -461,6 +463,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
+            val appThemeStyle by viewModel.appThemeStyle.collectAsStateWithLifecycle()
+            val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
             val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
 
 
@@ -562,11 +566,21 @@ class MainActivity : ComponentActivity() {
             val markdownUriEvent by pendingMarkdownUri.collectAsState()
 
             if (hasSeenWelcome != null) {
+                val topLevelShortcuts = remember {
+                    setOf(Screen.Home.route, Screen.History.route, Screen.Settings.route)
+                }
                 val initialRoute = remember {
                     val incomingRoute = pendingShortcutRoute.value
-                    if (incomingRoute != null) {
+                    if (incomingRoute != null && incomingRoute !in topLevelShortcuts) {
                         pendingShortcutRoute.value = null
                         incomingRoute
+                    } else if (incomingRoute != null) {
+                        // Seed Home beneath top-level shortcuts (Settings / History) so
+                        // switching back to Home pops the tab instead of stacking Home on top.
+                        if (incomingRoute == Screen.Home.route) {
+                            pendingShortcutRoute.value = null
+                        }
+                        Screen.Home.route
                     } else if (hasSeenWelcome == true) {
                         Screen.Home.route
                     } else {
@@ -574,7 +588,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 
-                MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled) {
+                MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled, appThemeStyle = appThemeStyle, hapticsEnabled = hapticsEnabled) {
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val currentRoute = navBackStackEntry?.destination?.route ?: initialRoute
@@ -598,8 +612,21 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(shortcutRoute) {
                         shortcutRoute?.let { route ->
                             runCatching {
-                                navController.navigate(route) {
-                                    launchSingleTop = true
+                                val hasHomeRoot = runCatching {
+                                    navController.getBackStackEntry(Screen.Home.route)
+                                }.isSuccess
+                                if (route in topLevelShortcuts && hasHomeRoot) {
+                                    navController.navigate(route) {
+                                        popUpTo(Screen.Home.route) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                } else {
+                                    navController.navigate(route) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             }.onFailure {
                                 runCatching {
@@ -621,13 +648,16 @@ class MainActivity : ComponentActivity() {
                     val searchableScreens = listOf(Screen.Home.route, Screen.History.route)
                     val isSearchable = currentRoute in searchableScreens
 
-                    // Scroll-driven search button beside the navbar (restored): hide it
-                    // when leaving the searchable screens so it never lingers.
-                    val showSearchFab by viewModel.showSearchFab.collectAsState()
-                    val onSearchFabClick by viewModel.onSearchFabClick.collectAsState()
+                    // Permanent search button beside the navbar on the
+                    // searchable screens (Home + History); the bar it opens
+                    // lives at the bottom of those screens. Reset when
+                    // leaving them so the tap action never lingers, and
+                    // the navbar comes back if a screen hid it to type.
+                    val isSearchOpen by viewModel.isSearchOpen.collectAsStateWithLifecycle()
+                    val isBottomNavVisible by viewModel.isBottomNavVisible.collectAsStateWithLifecycle()
                     LaunchedEffect(currentRoute) {
                         if (!isSearchable) {
-                            viewModel.resetSearchFab()
+                            viewModel.resetSearch()
                         }
                     }
 
@@ -669,10 +699,20 @@ class MainActivity : ComponentActivity() {
                                 else -> 2
                             }
 
+                            // Tab switches always reset to Home as the
+                            // root: the stack is [Home] or [Home, Tab], so
+                            // Back from History/Settings lands on Home and
+                            // Back from Home exits — never a reverse walk
+                            // through the tabs. Pop up to Home itself, not
+                            // to the graph's start destination: on a fresh
+                            // install the graph starts at Welcome (popped
+                            // after onboarding, so it is no longer in the
+                            // stack and the pop silently did nothing,
+                            // letting every tab push and accumulate).
                             val onTopLevelNavigate: (String) -> Unit = { route ->
                                 if (currentRoute != route) {
                                     navController.navigate(route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
+                                        popUpTo(Screen.Home.route) {
                                             saveState = true
                                         }
                                         launchSingleTop = true
@@ -681,14 +721,29 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
+                            // Safety net for the same flow: if the stack
+                            // ever holds extra entries above a tab, Back
+                            // from History/Settings still goes straight to
+                            // Home. Dialogs keep their own back handling
+                            // (they dismiss first), so this stays off
+                            // while one is showing.
+                            BackHandler(
+                                enabled = (currentRoute == Screen.History.route ||
+                                    currentRoute == Screen.Settings.route) &&
+                                    updateInfo == null && whatsNewInfo == null
+                            ) {
+                                onTopLevelNavigate(Screen.Home.route)
+                            }
+
                             Row(modifier = Modifier.fillMaxSize()) {
                                 if (isExpanded && showBottomNav) {
                                     MorphDropNavigationRail(
                                         currentRoute = currentRoute,
                                         onNavigate = onTopLevelNavigate,
-                                        showSearchIcon = isSearchable && showSearchFab,
+                                        showSearchIcon = isSearchable,
+                                        isSearchActive = isSearchOpen,
                                         onSearchClick = {
-                                            onSearchFabClick?.invoke()
+                                            viewModel.requestSearch()
                                         }
                                     )
                                 }
@@ -705,13 +760,14 @@ class MainActivity : ComponentActivity() {
                                         isExpanded = isExpanded
                                     )
 
-                                    if (!isExpanded && showBottomNav) {
+                                    if (!isExpanded && showBottomNav && isBottomNavVisible) {
                                         MorphDropBottomNavigation(
                                             currentRoute = currentRoute,
                                             onNavigate = onTopLevelNavigate,
-                                            showSearchIcon = isSearchable && showSearchFab,
+                                            showSearchIcon = isSearchable,
+                                            isSearchActive = isSearchOpen,
                                             onSearchClick = {
-                                                onSearchFabClick?.invoke()
+                                                viewModel.requestSearch()
                                             },
                                             modifier = Modifier.align(Alignment.BottomCenter)
                                         )
@@ -723,7 +779,7 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 // Fallback while loading
-                MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled) {
+                MorphDropTheme(darkTheme = isDarkMode, dynamicColor = dynamicColorEnabled, appThemeStyle = appThemeStyle, hapticsEnabled = hapticsEnabled) {
                     androidx.compose.material3.Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = androidx.compose.material3.MaterialTheme.colorScheme.background

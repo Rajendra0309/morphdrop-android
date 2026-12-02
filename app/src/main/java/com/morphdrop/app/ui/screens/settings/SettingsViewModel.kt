@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.morphdrop.app.BuildConfig
+import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ThemeMode
 import com.morphdrop.app.domain.repository.SettingsRepository
 import com.morphdrop.app.util.FileHelper
@@ -21,7 +22,9 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val appThemeStyle: AppThemeStyle = AppThemeStyle.NEO_BRUTALIST,
     val dynamicColorEnabled: Boolean = false,
+    val hapticsEnabled: Boolean = true,
     val defaultOutputDirectory: String = "Downloads/MorphDrop",
     val cacheSizeFormatted: String = "0 B",
     val appVersion: String = "v${BuildConfig.VERSION_NAME}",
@@ -52,6 +55,28 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.dynamicColorEnabled.collect { enabled ->
                 _uiState.update { it.copy(dynamicColorEnabled = enabled) }
             }
+        }
+        viewModelScope.launch {
+            settingsRepository.appThemeStyle.collect { style ->
+                _uiState.update { it.copy(appThemeStyle = style) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.hapticsEnabled.collect { enabled ->
+                _uiState.update { it.copy(hapticsEnabled = enabled) }
+            }
+        }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHapticsEnabled(enabled)
+        }
+    }
+
+    fun setAppThemeStyle(style: AppThemeStyle) {
+        viewModelScope.launch {
+            settingsRepository.setAppThemeStyle(style)
         }
     }
 

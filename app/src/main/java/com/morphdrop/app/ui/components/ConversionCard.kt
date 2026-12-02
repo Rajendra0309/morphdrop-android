@@ -1,8 +1,15 @@
 package com.morphdrop.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,23 +21,32 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.morphdrop.app.domain.model.ConversionType
+import com.morphdrop.app.ui.theme.brutalistCategoryFill
 import com.morphdrop.app.ui.theme.chipColors
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /** Tools whose output format is chosen per conversion, so no single "to X" label is honest. */
 private val MULTI_FORMAT_TOOL_IDS = setOf("image_converter", "image_resize", "heic_to_image", "pdf_to_images")
@@ -49,32 +65,90 @@ fun ConversionCard(
     conversionType: ConversionType,
     onClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
-    /** Long-press: quick conversion with the tool's saved preset. Null = no long-press. */
+    /** Long-press: show the tool-info popup. Null = no long-press. */
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isCompact: Boolean = false,
-    descriptionPrefix: String = ""
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val (badgeContainer, badgeContent) = conversionType.inputType.chipColors()
     val interactionSource = remember { MutableInteractionSource() }
-    // Long-press quick conversion only exists for tools that go through the
-    // conversion config screen; dedicated-screen tools (mirroring the
-    // special cases in NavGraph) open the same screen on long-press, so
-    // the accessibility text must not promise a quick conversion for them.
-    val quickConvertSuffix = if (onLongClick != null && conversionType.id !in DEDICATED_SCREEN_TOOL_IDS) {
-        ". Long-press for quick conversion."
+    // Press feedback: the card sinks 2dp and its hard shadow compresses
+    // while held (0.97 scale under System). Reads the same interaction
+    // source as the click handler, so the press and the morph never fight.
+    val pressAmount by rememberPressAmount(interactionSource)
+    // Hold feedback: keep holding past ~250ms and the card nudges a few
+    // dp to the side, so the finger feels the long-press land before the
+    // tool-info popup grows out of the card. A plain press-release never
+    // reaches the delay, so taps stay still.
+    val pressed by interactionSource.collectIsPressedAsState()
+    var holdNudged by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) {
+        if (pressed) {
+            kotlinx.coroutines.delay(250)
+            holdNudged = true
+        } else {
+            holdNudged = false
+        }
+    }
+    val holdNudgeX by animateDpAsState(
+        targetValue = if (holdNudged) 4.dp else 0.dp,
+        animationSpec = tween(150, easing = FastOutSlowInEasing),
+        label = "holdNudge"
+    )
+    val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    // Neo-Brutalist only: pastel fill per category (cream / peach /
+    // mint / lemon / peri), ink border, hard offset shadow. Under the
+    // System style the card is the original M3 elevated card — same
+    // layout and content, no brutalist skin.
+    val brutalist = isNeoBrutalist
+    val shape = if (brutalist) RoundedCornerShape(12.dp) else RoundedCornerShape(16.dp)
+    val fill = if (brutalist) brutalistCategoryFill(conversionType.category, isDark)
+        else scheme.surfaceContainerHigh
+    // Long-press opens the tool-info popup for every tool now (the
+    // quick conversion moved inside the popup), so the accessibility
+    // text promises details, not a conversion.
+    val longPressSuffix = if (onLongClick != null) {
+        ". Long-press for details."
     } else {
         ""
     }
 
-    ElevatedCard(
+    // Shared-element source: the card morphs into its tool screen
+    // (same "tool-<id>" key on the target). The scope params are only
+    // passed for the card's canonical instance — the favorites rail
+    // copy of a tool has no shared bounds, or the same tool would
+    // register the key twice on Home and the morph would pick the
+    // wrong card.
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-${conversionType.id}"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
+    Card(
         modifier = modifier
+            .then(sharedModifier)
+            .then(
+                if (brutalist) Modifier.hardShadow(
+                    shape,
+                    offset = pressedShadowOffset(pressAmount),
+                    color = MaterialTheme.brutalistShadowColor
+                ) else Modifier
+            )
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
+            .pressTransform(pressAmount, brutalist)
+            .graphicsLayer { translationX = holdNudgeX.toPx() }
             .semantics {
                 contentDescription =
                     if (conversionType.id == "photo_studio" || conversionType.id == "qr_studio" ||
@@ -83,13 +157,19 @@ fun ConversionCard(
                     ) {
                         // Studios are not "X to Y" conversions, and
                         // multi-format tools have no single output type.
-                        "${conversionType.name}: ${conversionType.description}" + quickConvertSuffix
+                        "${conversionType.name}: ${conversionType.description}" + longPressSuffix
                     } else {
                         "${conversionType.name}: ${conversionType.inputType.displayName} " +
-                            "to ${conversionType.outputType.displayName}" + quickConvertSuffix
+                            "to ${conversionType.outputType.displayName}" + longPressSuffix
                     }
             },
-        shape = RoundedCornerShape(16.dp)
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = fill,
+            contentColor = scheme.onSurface
+        ),
+        border = if (brutalist) BorderStroke(2.5.dp, scheme.outline) else null,
+        elevation = CardDefaults.cardElevation(defaultElevation = if (brutalist) 0.dp else 1.dp)
     ) {
         Column(
             modifier = Modifier
@@ -105,9 +185,10 @@ fun ConversionCard(
             ) {
                 Surface(
                     modifier = Modifier.size(if (isCompact) 40.dp else 48.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = if (brutalist) RoundedCornerShape(12.dp) else RoundedCornerShape(14.dp),
                     color = badgeContainer,
-                    contentColor = badgeContent
+                    contentColor = badgeContent,
+                    border = if (brutalist) BorderStroke(2.dp, scheme.outline) else null
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -132,8 +213,10 @@ fun ConversionCard(
                 }
             }
 
-            // Title & Description — fixed 2-line slots so every card in the grid
-            // is exactly the same height no matter how long the text is.
+            // Title only — no description text. The cards stay minimal
+            // (icon + name + format pills) so the grid holds more tools
+            // and scans faster; the description still reaches screen
+            // readers through the card's content description above.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = conversionType.name,
@@ -144,17 +227,6 @@ fun ConversionCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-
-                if (!isCompact) {
-                    Text(
-                        text = descriptionPrefix + conversionType.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        minLines = 2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
 
             // Signature morph pill: PNG → PDF
@@ -208,7 +280,7 @@ fun ConversionCard(
 }
 
 /** Tools with their own screens; kept in sync with the NavGraph handlers. */
-private val DEDICATED_SCREEN_TOOL_IDS = setOf(
+internal val DEDICATED_SCREEN_TOOL_IDS = setOf(
     "ocr_text_extractor",
     "batch_ocr",
     "batch_pdf",

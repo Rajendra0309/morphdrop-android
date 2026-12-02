@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,11 +49,14 @@ import com.morphdrop.app.ui.components.ErrorState
 import com.morphdrop.app.ui.components.FormatChip
 import com.morphdrop.app.ui.components.MorphButton
 import com.morphdrop.app.ui.components.MorphButtonVariant
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
 import com.morphdrop.app.ui.components.MorphScaffold
 import com.morphdrop.app.ui.components.TransformIndicator
 import com.morphdrop.app.ui.theme.MorphDropTheme
 import com.morphdrop.app.ui.theme.chipColors
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,6 +153,7 @@ private fun ProgressContent(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
+    val brutalist = isNeoBrutalist
     val conversionType = state.conversionType
     val chipType = conversionType?.outputType ?: conversionType?.inputType
     // Real formats when the worker reported them; otherwise the tool
@@ -167,10 +172,17 @@ private fun ProgressContent(
     ) {
         // File card: what is being morphed.
         if (conversionType != null) {
+            val cardShape = RoundedCornerShape(if (brutalist) 12.dp else 20.dp)
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = scheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
+                shape = cardShape,
+                color = if (brutalist) scheme.surface else scheme.surfaceContainerLow,
+                border = if (brutalist) BorderStroke(2.5.dp, scheme.outline) else null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (brutalist) Modifier.hardShadow(cardShape, color = MaterialTheme.brutalistShadowColor)
+                        else Modifier
+                    )
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -178,9 +190,10 @@ private fun ProgressContent(
                 ) {
                     val (badgeContainer, badgeContent) = (inputFileType ?: conversionType.inputType).chipColors()
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(if (brutalist) 12.dp else 14.dp),
                         color = badgeContainer,
                         contentColor = badgeContent,
+                        border = if (brutalist) BorderStroke(2.dp, scheme.outline) else null,
                         modifier = Modifier.size(48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -236,7 +249,13 @@ private fun ProgressContent(
                     shape = CircleShape,
                     color = scheme.primaryContainer,
                     contentColor = scheme.onPrimaryContainer,
-                    modifier = Modifier.size(88.dp)
+                    border = if (brutalist) BorderStroke(2.5.dp, scheme.outline) else null,
+                    modifier = Modifier
+                        .size(88.dp)
+                        .then(
+                            if (brutalist) Modifier.hardShadow(CircleShape, color = MaterialTheme.brutalistShadowColor)
+                            else Modifier
+                        )
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -253,7 +272,7 @@ private fun ProgressContent(
                     Text(
                         text = "${state.progress.toInt()}%",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Black,
                         color = scheme.onSurface
                     )
                 }
@@ -264,7 +283,7 @@ private fun ProgressContent(
                     Text(
                         text = "${state.progress.toInt()}%",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Black,
                         color = scheme.onSurface
                     )
                 }
@@ -323,7 +342,7 @@ private fun ProgressContent(
             MorphButton(
                 text = "Cancel",
                 onClick = onCancel,
-                variant = MorphButtonVariant.Ghost,
+                variant = MorphButtonVariant.Destructive,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -336,6 +355,7 @@ private fun CancelledState(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
+    val brutalist = isNeoBrutalist
     Column(
         modifier = modifier.padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -343,9 +363,15 @@ private fun CancelledState(
     ) {
         Surface(
             shape = CircleShape,
-            color = scheme.surfaceContainerHigh,
+            color = if (brutalist) scheme.surface else scheme.surfaceContainerHigh,
             contentColor = scheme.onSurfaceVariant,
-            modifier = Modifier.size(88.dp)
+            border = if (brutalist) BorderStroke(2.5.dp, scheme.outline) else null,
+            modifier = Modifier
+                .size(88.dp)
+                .then(
+                    if (brutalist) Modifier.hardShadow(CircleShape, color = MaterialTheme.brutalistShadowColor)
+                    else Modifier
+                )
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(

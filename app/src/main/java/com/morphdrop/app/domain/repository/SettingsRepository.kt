@@ -1,5 +1,6 @@
 package com.morphdrop.app.domain.repository
 
+import com.morphdrop.app.domain.model.AppThemeStyle
 import com.morphdrop.app.domain.model.ReadingMode
 import com.morphdrop.app.domain.model.ThemeMode
 import com.morphdrop.app.domain.model.LastOpenedPdf
@@ -8,6 +9,8 @@ import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {
     val themeMode: Flow<ThemeMode>
+    /** Visual style (design language), separate from ThemeMode (brightness). */
+    val appThemeStyle: Flow<AppThemeStyle>
     val outputFolderName: Flow<String>
     val hasSeenWelcome: Flow<Boolean>
     val lastUpdateCheck: Flow<Long>
@@ -23,6 +26,9 @@ interface SettingsRepository {
     val lastSeenAppVersion: Flow<String>
     val dynamicColorEnabled: Flow<Boolean>
 
+    /** Light vibration on taps and buttons. Defaults to true. */
+    val hapticsEnabled: Flow<Boolean>
+
     /** Last PDF opened in the viewer + page, for the Home continue-reading card. */
     val lastOpenedPdf: Flow<LastOpenedPdf?>
 
@@ -30,6 +36,7 @@ interface SettingsRepository {
     fun toolPreset(toolId: String): Flow<ToolPreset?>
 
     suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setAppThemeStyle(style: AppThemeStyle)
     suspend fun setOutputFolderName(name: String)
     suspend fun setHasSeenWelcome(hasSeen: Boolean)
     suspend fun setLastUpdateCheck(timestamp: Long)
@@ -44,6 +51,7 @@ interface SettingsRepository {
     suspend fun setSkippedUpdateVersion(version: String)
     suspend fun setLastSeenAppVersion(version: String)
     suspend fun setDynamicColorEnabled(enabled: Boolean)
+    suspend fun setHapticsEnabled(enabled: Boolean)
     suspend fun saveLastOpenedPdf(
         uri: String,
         page: Int,

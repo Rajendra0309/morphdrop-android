@@ -71,13 +71,26 @@
 
 ## Features
 
-### Latest Updates (v1.7.0)
+### Latest Updates (v2.0.0)
+
+> - **Complete Neo-Brutalist Redesign** — A full visual and motion rebuild: ink borders, hard shadows, pastel category fills, and a dark theme by inversion. Neo-Brutalist (default) and System themes.
+> - **New App Icon & Splash Screen** — Yellow neo-brutalist document + arrow icon, monochrome and notification icons, and a single yellow splash screen for light and dark themes.
+> - **Motion Throughout** — Shared-element transitions, press effect on cards and buttons, dock-rise tab switches, long-press tool-info popup, and predictive back.
+> - **Redesigned Home, History & Settings** — Minimal tool cards, collapsible sections, corner-tile drop zone, border-only chips, and a polished onboarding with moving Lottie animations.
+> - **Back Flow & Haptics** — Home + back exits, History/Settings + back goes Home first; haptics on/off toggle, tap sound removed.
+
+<br>
+<details>
+<summary><b>Previous updates (v1.7.0)</b></summary>
+<br>
 
 > - **8 New Tools, 42 in Total** — Audio Converter, Audio Trimmer, Video to Audio, Create ZIP, Extract ZIP, Create TAR.GZ, Extract TAR.GZ, and Extract 7z.
 > - **Audio Conversion & Trimming** — Convert audio formats, extract audio tracks from video (WAV/M4A output), or trim audio clips offline with millisecond precision.
 > - **Archive Creation & Extraction** — Create ZIP and TAR.GZ archives with multi-file support, and extract ZIP, TAR.GZ, and 7z archives with content previews and safety limits.
 > - **Share Picker & Multi-File Selection** — Shared files open directly in the Home tool picker with viewer shortcuts; add multiple files on config screens.
 > - **Smoother Home Navigation** — Fluid header collapse driven by finger scroll deltas for a seamless browsing experience.
+
+</details>
 
 <br>
 <details>

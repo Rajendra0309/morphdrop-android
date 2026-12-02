@@ -32,11 +32,13 @@ import com.morphdrop.app.ui.screens.pdf.pagenumbers.PdfPageNumbersScreen
 import com.morphdrop.app.ui.screens.pdf.compress.PdfCompressScreen
 import com.morphdrop.app.ui.screens.pdf.rotate.PdfRotateScreen
 
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 
 @Composable
@@ -61,13 +63,25 @@ fun NavGraph(
         }
     }
 
+    // Shared-element transitions (History row → History Detail) run
+    // through this scope; those two destinations receive it plus their
+    // AnimatedVisibilityScope below. Every other destination is
+    // untouched — they simply never use the scope.
+    SharedTransitionLayout {
     NavHost(
         navController = navController,
         startDestination = startDestination,
         enterTransition = {
             val isTopLevel = targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes
             if (isTopLevel) {
-                fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
+                // Dock-rise: switching Home ↔ History ↔ Settings lifts
+                // the incoming screen out of the navbar pill — a soft,
+                // quick rise + fade (~280ms). Tabs only; tool screens
+                // keep the card-zoom morph (the non-top-level branch).
+                slideInVertically(
+                    initialOffsetY = { fullHeight -> (fullHeight * 0.08f).toInt() },
+                    animationSpec = tween(280, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing))
             } else {
                 slideInHorizontally(
                     initialOffsetX = { fullWidth -> (fullWidth * 0.15f).toInt() },
@@ -78,6 +92,9 @@ fun NavGraph(
         exitTransition = {
             val isTopLevel = targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes
             if (isTopLevel) {
+                // Outgoing tab just fades — the incoming screen rising
+                // over it is the whole effect; sinking it as well would
+                // make the two fight.
                 fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
             } else {
                 slideOutHorizontally(
@@ -89,12 +106,17 @@ fun NavGraph(
         popEnterTransition = {
             val isTopLevel = targetState.destination.route in topLevelRoutes && initialState.destination.route in topLevelRoutes
             if (isTopLevel) {
-                fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
+                // Back to a tab: the same dock-rise as a forward switch.
+                slideInVertically(
+                    initialOffsetY = { fullHeight -> (fullHeight * 0.08f).toInt() },
+                    animationSpec = tween(280, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing))
             } else {
-                slideInHorizontally(
-                    initialOffsetX = { fullWidth -> -(fullWidth * 0.15f).toInt() },
-                    animationSpec = tween(300, easing = FastOutSlowInEasing)
-                ) + fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                // Back: fade only, no slide — the shared element is the
+                // only thing that moves (the card shrinking back into
+                // place). Sliding the outgoing screen as well made the
+                // whole config screen ghost over Home on a slow back.
+                fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))
             }
         },
         popExitTransition = {
@@ -102,10 +124,8 @@ fun NavGraph(
             if (isTopLevel) {
                 fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing))
             } else {
-                slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> (fullWidth * 0.15f).toInt() },
-                    animationSpec = tween(300, easing = FastOutSlowInEasing)
-                ) + fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                // Back: fade only, no slide — see popEnter above.
+                fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
             }
         }
     ) {
@@ -128,8 +148,9 @@ fun NavGraph(
                     }
                 },
                 // Long-press quick conversion: same destinations, but the config
-                // screen auto-starts processing with the saved preset once files
-                // are picked. Tools with dedicated screens fall back to normal.
+                // screen auto-opens the file picker and auto-starts processing
+                // with the saved preset once files are picked. Tools with
+                // dedicated screens fall back to normal.
                 onQuickConvert = { conversionTypeId ->
                     when (conversionTypeId) {
                         "ocr_text_extractor" -> navController.navigate(Screen.Ocr.route)
@@ -151,7 +172,11 @@ fun NavGraph(
                 onOpenRoute = { route -> navController.navigate(route) },
                 onNavigate = { route ->
                     navController.navigate(route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
+                        // Pop up to Home itself (see MainActivity):
+                        // the graph's start is Welcome on a fresh
+                        // install, and it is gone from the stack after
+                        // onboarding, so popping to it did nothing.
+                        popUpTo(Screen.Home.route) {
                             saveState = true
                         }
                         launchSingleTop = true
@@ -160,7 +185,9 @@ fun NavGraph(
                 },
                 mainViewModel = mainViewModel,
                 gridColumns = gridColumns,
-                hasNavigationRail = isExpanded
+                hasNavigationRail = isExpanded,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -176,7 +203,9 @@ fun NavGraph(
                     )
                 },
                 mainViewModel = mainViewModel,
-                isExpanded = isExpanded
+                isExpanded = isExpanded,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -188,7 +217,9 @@ fun NavGraph(
                 onNavigateBack = navigateUpOrFinish,
                 onConvertAgain = { typeId, uriArg ->
                     navController.navigate(Screen.ConversionConfig.createRoute(typeId, uri = uriArg))
-                }
+                },
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -231,7 +262,9 @@ fun NavGraph(
             val autoStart = backStackEntry.arguments?.getString("autostart") == "true"
             if (typeId == "ocr_text_extractor") {
                 OcrScreen(
-                    onNavigateBack = navigateUpOrFinish
+                    onNavigateBack = navigateUpOrFinish,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this
                 )
             } else {
                 ConversionConfigScreen(
@@ -240,7 +273,10 @@ fun NavGraph(
                     onNavigateBack = navigateUpOrFinish,
                     onNavigateToProcessing = { tId, workId ->
                         navController.navigate(Screen.Processing.createRoute(tId, workId))
-                    }
+                    },
+                    toolId = typeId,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this
                 )
             }
         }
@@ -254,13 +290,17 @@ fun NavGraph(
 
         composable(Screen.PhotoStudio.route) {
             PhotoStudioScreen(
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
         composable(Screen.QrStudio.route) {
             QrStudioScreen(
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -269,19 +309,25 @@ fun NavGraph(
                 onNavigateBack = navigateUpOrFinish,
                 onNavigateToProcessing = { tId, workId ->
                     navController.navigate(Screen.Processing.createRoute(tId, workId))
-                }
+                },
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
         composable(Screen.BatchOcr.route) {
             BatchOcrScreen(
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
         composable(Screen.BatchPdf.route) {
             BatchPdfScreen(
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -373,7 +419,9 @@ fun NavGraph(
             MarkdownEditorScreen(
                 uriString = uriString,
                 isNew = isNew,
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -389,7 +437,9 @@ fun NavGraph(
             val uriString = backStackEntry.arguments?.getString("uri")?.takeIf { it.isNotBlank() && it != "{uri}" }
             PdfWatermarkScreen(
                 initialUri = uriString?.let { Uri.parse(it) },
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -405,7 +455,9 @@ fun NavGraph(
             val uriString = backStackEntry.arguments?.getString("uri")?.takeIf { it.isNotBlank() && it != "{uri}" }
             PdfPageNumbersScreen(
                 initialUri = uriString?.let { Uri.parse(it) },
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -421,7 +473,9 @@ fun NavGraph(
             val uriString = backStackEntry.arguments?.getString("uri")?.takeIf { it.isNotBlank() && it != "{uri}" }
             PdfCompressScreen(
                 initialUri = uriString?.let { Uri.parse(it) },
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
 
@@ -437,8 +491,11 @@ fun NavGraph(
             val uriString = backStackEntry.arguments?.getString("uri")?.takeIf { it.isNotBlank() && it != "{uri}" }
             PdfRotateScreen(
                 initialUri = uriString?.let { Uri.parse(it) },
-                onNavigateBack = navigateUpOrFinish
+                onNavigateBack = navigateUpOrFinish,
+                sharedTransitionScope = this@SharedTransitionLayout,
+                animatedVisibilityScope = this
             )
         }
+    }
     }
 }

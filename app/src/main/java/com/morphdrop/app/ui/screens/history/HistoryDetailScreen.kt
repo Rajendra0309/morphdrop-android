@@ -1,6 +1,9 @@
 package com.morphdrop.app.ui.screens.history
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,8 +34,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,7 +42,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,19 +62,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.morphdrop.app.data.local.entity.ConversionHistoryEntity
+import com.morphdrop.app.ui.components.MorphButton
+import com.morphdrop.app.ui.components.MorphButtonVariant
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 import com.morphdrop.app.ui.util.TimeUtils
 
 @Composable
 fun HistoryDetailScreen(
     onNavigateBack: () -> Unit,
     onConvertAgain: (toolId: String, uriArg: String) -> Unit = { _, _ -> },
-    viewModel: HistoryDetailViewModel = hiltViewModel()
+    viewModel: HistoryDetailViewModel = hiltViewModel(),
+    // Shared-element entry from the History row: the header card below
+    // shares the row's "history-<id>" bounds key. Null in previews.
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -91,7 +99,9 @@ fun HistoryDetailScreen(
         onOpenFile = { viewModel.openFile(context) },
         onShareFile = { viewModel.shareFile(context) },
         onDelete = { viewModel.deleteItem() },
-        onConvertAgain = onConvertAgain
+        onConvertAgain = onConvertAgain,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
     )
 }
 
@@ -103,7 +113,9 @@ fun HistoryDetailScreenContent(
     onOpenFile: () -> Unit,
     onShareFile: () -> Unit,
     onDelete: () -> Unit,
-    onConvertAgain: (toolId: String, uriArg: String) -> Unit = { _, _ -> }
+    onConvertAgain: (toolId: String, uriArg: String) -> Unit = { _, _ -> },
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
 
@@ -171,6 +183,33 @@ fun HistoryDetailScreenContent(
             val outputDisplayName = if (item.displayName.isNotBlank()) item.displayName 
                                      else TimeUtils.formatOutputDisplayName(item.outputFileNames)
 
+            // Neo-Brutalist only: the cards below carry a 2.5dp ink border
+            // and a hard shadow; under the System style they stay as they
+            // were. The header card is the shared-element target — it
+            // morphs in from its History row (same "history-<id>" key).
+            val neo = isNeoBrutalist
+            val headerShape = RoundedCornerShape(20.dp)
+            val headerSharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+                with(sharedTransitionScope) {
+                    Modifier.sharedBounds(
+                        rememberSharedContentState(key = "history-${item.id}"),
+                        animatedVisibilityScope = animatedVisibilityScope
+                    )
+                }
+            } else Modifier
+
+            // "Convert Again" opens the same tool's config screen, so the
+            // button carries the tool's shared key — the config zooms in
+            // from this button and back out to it on back press.
+            val convertAgainSharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null && state.reRunToolId != null) {
+                with(sharedTransitionScope) {
+                    Modifier.sharedBounds(
+                        rememberSharedContentState(key = "tool-${state.reRunToolId}"),
+                        animatedVisibilityScope = animatedVisibilityScope
+                    )
+                }
+            } else Modifier
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -181,12 +220,19 @@ fun HistoryDetailScreenContent(
             ) {
                 // Status Header Card
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(headerSharedModifier)
+                        .then(
+                            if (neo) Modifier.hardShadow(headerShape, color = MaterialTheme.brutalistShadowColor)
+                            else Modifier
+                        ),
+                    shape = headerShape,
                     colors = CardDefaults.cardColors(
                         containerColor = if (item.success) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.errorContainer
-                    )
+                    ),
+                    border = if (neo) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
                 ) {
                     Column(
                         modifier = Modifier
@@ -250,9 +296,15 @@ fun HistoryDetailScreenContent(
 
                 // File Information Card
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (neo) Modifier.hardShadow(headerShape, color = MaterialTheme.brutalistShadowColor)
+                            else Modifier
+                        ),
+                    shape = headerShape,
+                    colors = CardDefaults.cardColors(containerColor = if (neo) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow),
+                    border = if (neo) BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline) else null
                 ) {
                     Column(
                         modifier = Modifier
@@ -317,59 +369,39 @@ fun HistoryDetailScreenContent(
                 ) {
                     if (item.success && item.outputFileNames.isNotBlank() && item.outputFileNames != "-") {
                         val isMultiple = item.outputFileNames.contains(",")
-                        Button(
+                        MorphButton(
+                            text = if (isMultiple) "Open Output Folder" else "Open Output File",
                             onClick = onOpenFile,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isMultiple) "Open Output Folder" else "Open Output File", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                            leadingIcon = Icons.AutoMirrored.Filled.OpenInNew,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                        OutlinedButton(
+                        MorphButton(
+                            text = if (isMultiple) "Share Files" else "Share File",
                             onClick = onShareFile,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Share, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isMultiple) "Share Files" else "Share File", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                            variant = MorphButtonVariant.Secondary,
+                            leadingIcon = Icons.Default.Share,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
                     if (state.reRunToolId != null && state.reRunUriArg != null) {
-                        OutlinedButton(
+                        MorphButton(
+                            text = "Convert Again",
                             onClick = { onConvertAgain(state.reRunToolId, state.reRunUriArg) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Convert Again", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                            variant = MorphButtonVariant.Secondary,
+                            leadingIcon = Icons.Default.Refresh,
+                            modifier = Modifier.fillMaxWidth().then(convertAgainSharedModifier)
+                        )
                     }
 
-                    OutlinedButton(
+                    MorphButton(
+                        text = "Delete Log",
                         onClick = { showDeleteDialog = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Icon(imageVector = Icons.Default.Delete, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Delete Log", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                        variant = MorphButtonVariant.Destructive,
+                        leadingIcon = Icons.Default.Delete,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))

@@ -1,19 +1,21 @@
-# MorphDrop v1.7.0 - Audio Tools, Archives and a Smoother Home
+# MorphDrop v2.0.0 - Neo-Brutalist Redesign
 
 ## New Features
-- **8 New Tools (42 in Total):** Audio Converter, Audio Trimmer, Video to Audio, Create ZIP, Extract ZIP, Create TAR.GZ, Extract TAR.GZ, and Extract 7z.
-- **Audio Tools (WAV & M4A):** Convert audio files, extract audio from video, or trim tracks with start and end markers. Outputs are produced in WAV or M4A (AAC) formats, fully offline.
-- **Archive Creation & Extraction:** Create ZIP and TAR.GZ archives from single or multiple files, and safely extract ZIP, TAR.GZ, and 7z archives into Downloads with zip-slip protection.
+- **Complete Neo-Brutalist Redesign:** A full visual and motion rebuild — new design system with ink borders, hard shadows, pastel category fills, and a dark theme by inversion. Neo-Brutalist (default) and System themes.
+- **New App Icon:** Yellow neo-brutalist document + arrow, plus a monochrome icon and a notification icon.
+- **Single Yellow Splash Screen:** One bright yellow splash screen for light and dark themes.
+- **Motion Throughout:** Shared-element transitions on tool screens, press effect on cards and buttons, dock-rise tab switches, long-press tool-info popup, and predictive back.
 
 ## Improvements
-- **Share Picker:** Shared files now open the Home conversion picker with quick viewer actions (View PDF / View Markdown) on top; sharing multiple files automatically displays multi-file tools.
-- **Multi-File Selection:** The Add More button on the configuration screen allows combining multiple files for tools like Create ZIP.
-- **Archive Preview:** Inspect an archive's contents directly on the configuration screen before extracting.
-- **Truncated Archive Warning:** The Result screen warns when an incomplete or truncated archive was only partially recovered.
-- **Smoother Home:** Collapsing header driven by finger scroll deltas for smooth, jiggle-free navigation.
+- **Redesigned Home:** Minimal tool cards, collapsible sections with counts, corner-tile drop zone, border-only filter chips, and a slim scrolled bar.
+- **Redesigned History, Settings, Dialogs, Viewers, and PDF Tools:** All restyled in the same neo-brutalist language.
+- **Onboarding Polish:** Bold poster pages with moving Lottie animations and dark Skip/Next buttons.
+- **Back Flow Fixed:** Home + back exits the app; History/Settings + back goes Home first.
+- **Haptics:** Single on/off haptics toggle; tap sound removed entirely.
 
 ## Bug Fixes
-- **TAR.GZ Output Name:** Fixed doubled `.tar.tar.gz` output filenames on Create TAR.GZ.
-- **Archive Preview Sizes:** Fixed archive preview listing 0 B entry sizes for app-created ZIP archives.
-- **Result Archive Chips:** Fixed Result screen displaying a GZ chip for `.tar.gz` files and fixed config-screen badges showing ZIP → ZIP.
-- **File Format Labels:** Fixed `.tar.gz` compound extension files being labelled as GZ.
+- **Navbar Thumb Centring:** The yellow thumb now sits exactly on its tab (was ~8dp too far left).
+- **Navbar Drag:** Magnetic, declarative drag that cannot stick on a fast swipe.
+- **Dialog Borders:** What's New and Update dialog borders now follow the corners and the hard shadow shows.
+- **Favorites Rail Fade:** Edge fades now draw correctly (were invisible).
+- **Landscape Search Bar:** Sits correctly above the bottom bar with the navigation rail instead of floating over cards.

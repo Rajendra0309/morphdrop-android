@@ -6,7 +6,9 @@ Currently, only the latest version of MorphDrop is supported with security updat
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.6.x   | :white_check_mark: |
+| 2.0.x   | :white_check_mark: |
+| 1.7.x   | :x:                |
+| 1.6.x   | :x:                |
 | 1.5.x   | :x:                |
 | 1.4.x   | :x:                |
 | 1.3.x   | :x:                |

@@ -7,7 +7,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.morphdrop.app.ui.theme.MorphDropTheme
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 /**
  * Shared icon-disc header used by all state illustrations.
@@ -51,11 +53,20 @@ private fun StateIconDisc(
     contentDescription: String?,
     modifier: Modifier = Modifier
 ) {
+    // Neo-Brutalist only: the disc carries a 2.5dp ink border, like
+    // every other round element in the new skin. Under the System style
+    // it stays the plain pastel disc.
     Box(
         modifier = modifier
             .size(96.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+            .then(
+                if (isNeoBrutalist) Modifier.border(
+                    BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                    CircleShape
+                ) else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
         androidx.compose.material3.Icon(
@@ -70,6 +81,12 @@ private fun StateIconDisc(
 /**
  * Shared empty state: icon disc + title + body + optional action.
  * Centers itself in the available space — no magic spacers.
+ *
+ * Neo-Brutalist only: the content sits on a paper card with a 2.5dp
+ * ink border and a hard shadow, and the action is the brutalist
+ * button — the bare centered text and plain M3 button are gone.
+ * Under the System style it stays exactly as it was. Shared by Home
+ * and History, so both screens get the better empty state.
  */
 @Composable
 fun EmptyState(
@@ -80,13 +97,9 @@ fun EmptyState(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-    ) {
+    val neo = isNeoBrutalist
+    val cardShape = RoundedCornerShape(16.dp)
+    val content: @Composable () -> Unit = {
         StateIconDisc(icon = icon, contentDescription = null)
         Spacer(modifier = Modifier.height(20.dp))
         Text(
@@ -105,9 +118,38 @@ fun EmptyState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(modifier = Modifier.height(20.dp))
-            Button(onClick = onAction) {
-                Text(actionLabel)
+            MorphButton(
+                text = actionLabel,
+                onClick = onAction,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+    ) {
+        if (neo) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .hardShadow(cardShape, color = MaterialTheme.brutalistShadowColor),
+                shape = cardShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    content()
+                }
             }
+        } else {
+            content()
         }
     }
 }
@@ -232,11 +274,18 @@ fun ErrorBanner(
     dismissLabel: String = "Dismiss",
     icon: ImageVector = Icons.Default.ErrorOutline,
 ) {
+    val shape = RoundedCornerShape(16.dp)
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (isNeoBrutalist) Modifier.hardShadow(shape, color = MaterialTheme.brutalistShadowColor)
+                else Modifier
+            ),
+        shape = shape,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
     ) {
         Row(
             modifier = Modifier.padding(16.dp),

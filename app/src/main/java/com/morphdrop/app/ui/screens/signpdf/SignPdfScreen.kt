@@ -1,6 +1,8 @@
 package com.morphdrop.app.ui.screens.signpdf
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -67,6 +69,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.morphdrop.app.domain.usecase.conversion.SignPdfUseCase
 import com.morphdrop.app.ui.components.MorphDropTopAppBar
+import com.morphdrop.app.ui.components.brutalistShadowColor
+import com.morphdrop.app.ui.components.hardShadow
+import com.morphdrop.app.ui.theme.isNeoBrutalist
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,8 +80,21 @@ import androidx.compose.foundation.gestures.detectDragGestures
 fun SignPdfScreen(
     onNavigateBack: () -> Unit,
     onNavigateToProcessing: (conversionTypeId: String, workId: String) -> Unit = { _, _ -> },
-    viewModel: SignPdfViewModel = hiltViewModel()
+    viewModel: SignPdfViewModel = hiltViewModel(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    // Shared-element target: the whole content area morphs in from the
+    // Home card that was tapped (same "tool-<key>" key as the card).
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                rememberSharedContentState(key = "tool-sign_pdf"),
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+        }
+    } else Modifier
+
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showDrawPad by remember { mutableStateOf(false) }
 
@@ -113,6 +132,7 @@ fun SignPdfScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .then(sharedModifier)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -264,7 +284,15 @@ fun SignPdfScreen(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color.White,
-                    modifier = Modifier.fillMaxWidth()
+                    border = if (isNeoBrutalist) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isNeoBrutalist) Modifier.hardShadow(
+                                RoundedCornerShape(12.dp),
+                                color = MaterialTheme.brutalistShadowColor
+                            ) else Modifier
+                        )
                 ) {
                     Image(
                         bitmap = state.signatureBitmap!!.asImageBitmap(),

@@ -1,5 +1,6 @@
 package com.morphdrop.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,14 +8,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -28,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.lerp
+import com.morphdrop.app.ui.theme.isNeoBrutalist
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,9 +65,14 @@ fun MorphDropTopAppBar(
     // Nav Icon area: 48dp (if present)
     // Actions area: variable (48dp per action)
 
-    LargeTopAppBar(
-        modifier = modifier,
-        title = {
+    // The bar itself stays flat (no elevation, no shadow). Under
+    // Neo-Brutalist the edge is a hard 2dp ink rule under the bar — a
+    // clean line between the header and the content, instead of a
+    // blurred shadow. Under the System style there is no rule.
+    Column(modifier = modifier) {
+        LargeTopAppBar(
+            modifier = Modifier,
+            title = {
             // Expanded state: standard slot behavior
             // Collapsed state: absolute centering using negative translation
             Box(
@@ -133,12 +144,42 @@ fun MorphDropTopAppBar(
         },
         navigationIcon = {
             if (showBackArrow) {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
+                // Neo-Brutalist only: the back arrow sits in a paper
+                // circle with a 2.5dp ink border — the plain M3 arrow
+                // is gone. No hard shadow here: on a 40dp circle the
+                // offset shadow reads as a black blob, not a shadow
+                // (the 4dp offset did, and the 2dp cut still did on
+                // device). The border alone carries the style at this
+                // size; the shadow stays on the large cards and
+                // buttons, where it reads as an edge. Under the
+                // System style it stays the plain IconButton.
+                if (isNeoBrutalist) {
+                    Surface(
+                        onClick = onBackClick,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                } else {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
                 }
             }
         },
@@ -158,5 +199,12 @@ fun MorphDropTopAppBar(
             scrolledContainerColor = MaterialTheme.colorScheme.background,
             titleContentColor = MaterialTheme.colorScheme.onBackground
         )
-    )
+        )
+        if (isNeoBrutalist) {
+            HorizontalDivider(
+                thickness = 2.dp,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
+    }
 }
